@@ -1,0 +1,12 @@
+{
+  "LanguageDropdown": {
+    "English": "Indonesia (ASindo)"
+  },
+  "NamaKelasLain": {
+    "Teks lama persis": "Teks baru"
+  },
+  "__donor__": [
+    "[NamaKelas] contoh pesan debug panjang yang tidak pernah tampil ke pemain",
+    "Contoh pesan log lain yang panjang"
+  ]
+}

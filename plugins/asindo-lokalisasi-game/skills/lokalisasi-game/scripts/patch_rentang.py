@@ -1,0 +1,247 @@
+# -*- coding: utf-8 -*-
+"""Patch kecil untuk distribusi mod: hanya byte yang berubah yang disimpan, bukan file game utuh.
+(Mod tekstur di file .resS ratusan MB biasanya jadi patch beberapa MB saja.)
+
+Perintah:
+  buat       FOLDER_ASLI FOLDER_MOD PATCH.zip
+             FOLDER_MOD berisi file hasil mod dengan susunan folder yang sama seperti game.
+             File berukuran sama -> disimpan rentang byte yang berbeda saja.
+             File berukuran beda / file baru -> disimpan utuh (biasanya kecil: dll, bundle teks, katalog).
+  pasang     FOLDER_GAME PATCH.zip [--backup FOLDER_BACKUP]
+             1) Semua file asli dicek SHA-256 dulu (versi game harus sama persis); kalau ada satu saja
+                yang beda, TIDAK ADA file yang diubah.
+             2) File asli disalin ke folder backup (default: <FOLDER_GAME>_backup_asindo).
+             3) Hasil ditulis ke file sementara, dicek SHA-256-nya, baru menggantikan file asli.
+  kembalikan FOLDER_GAME FOLDER_BACKUP
+             Kembalikan file dari backup (yang dibuat perintah pasang).
+
+Keamanan: path di dalam patch divalidasi (tidak boleh absolut / ".." / keluar folder game),
+hanya anggota zip yang tercantum di manifest yang dibaca, ukuran dicek, tidak ada kode yang dijalankan.
+"""
+import io
+import json
+import os
+import struct
+import sys
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import Bahaya, check_rel, copy_file, die, guard_not_same, run, safe_join, sha256_file  # noqa: E402
+
+FORMAT = 'asindo-patch-1'
+CHUNK = 1 << 22
+GAP = 64
+MAX_MANIFEST = 4 << 20
+
+
+def diff_ranges(a, b):
+    """Rentang (offset, panjang) yang berbeda antara dua file berukuran sama."""
+    out = []
+    with open(a, 'rb') as fa, open(b, 'rb') as fb:
+        base = 0
+        while True:
+            ca, cb = fa.read(CHUNK), fb.read(CHUNK)
+            if not ca:
+                break
+            if ca != cb:
+                import numpy as np
+                x = np.frombuffer(ca, np.uint8) != np.frombuffer(cb, np.uint8)
+                idx = np.flatnonzero(x)
+                start = prev = int(idx[0])
+                for i in idx[1:]:
+                    i = int(i)
+                    if i - prev > GAP:
+                        out.append((base + start, prev - start + 1))
+                        start = i
+                    prev = i
+                out.append((base + start, prev - start + 1))
+            base += len(ca)
+    merged = []
+    for off, ln in out:
+        if merged and off - (merged[-1][0] + merged[-1][1]) <= GAP:
+            merged[-1] = (merged[-1][0], off + ln - merged[-1][0])
+        else:
+            merged.append((off, ln))
+    return merged
+
+
+def cmd_buat(asli, mod, out):
+    asli, mod = Path(asli), Path(mod)
+    files = []
+    zbuf = zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6)
+    with zbuf as z:
+        for p in sorted(mod.rglob('*')):
+            if not p.is_file() or p.is_symlink():
+                continue
+            rel = check_rel(p.relative_to(mod).as_posix())
+            o = asli / rel
+            ent = {'path': rel, 'result_sha256': sha256_file(p), 'result_size': p.stat().st_size}
+            if o.is_file():
+                ent['orig_sha256'] = sha256_file(o)
+                ent['orig_size'] = o.stat().st_size
+                if ent['orig_sha256'] == ent['result_sha256']:
+                    continue
+            else:
+                ent['orig_sha256'] = None
+            k = len(files)
+            if o.is_file() and o.stat().st_size == p.stat().st_size:
+                rs = diff_ranges(o, p)
+                buf = io.BytesIO()
+                with open(p, 'rb') as fp:
+                    for off, ln in rs:
+                        fp.seek(off)
+                        buf.write(struct.pack('<QI', off, ln))
+                        buf.write(fp.read(ln))
+                ent.update(mode='ranges', member=f'data/{k}.bin', ranges=len(rs), member_size=buf.tell())
+                z.writestr(ent['member'], buf.getvalue())
+            else:
+                ent.update(mode='full', member=f'data/{k}.bin', member_size=p.stat().st_size)
+                z.write(p, ent['member'])
+            files.append(ent)
+            print(f"{ent['mode']:6s} {rel}  ({ent['member_size']:,} byte)")
+        z.writestr('manifest.json', json.dumps({'format': FORMAT, 'files': files}, indent=1))
+    print(f'{len(files)} file -> {out} ({Path(out).stat().st_size:,} byte)')
+
+
+def read_manifest(z):
+    info = z.getinfo('manifest.json')
+    if info.file_size > MAX_MANIFEST:
+        raise Bahaya('manifest terlalu besar')
+    m = json.loads(z.read(info).decode('utf-8'))
+    if m.get('format') != FORMAT:
+        raise Bahaya('format patch tidak dikenal')
+    for e in m['files']:
+        e['path'] = check_rel(e['path'])
+        check_rel(e['member'])
+        if e['mode'] not in ('ranges', 'full'):
+            raise Bahaya('mode tidak dikenal')
+        if z.getinfo(e['member']).file_size != e['member_size']:
+            raise Bahaya(f"ukuran anggota zip tidak cocok: {e['member']}")
+    return m
+
+
+def apply_one(z, e, src, tmp):
+    if e['mode'] == 'full':
+        with z.open(e['member']) as fi, open(tmp, 'wb') as fo:
+            while True:
+                b = fi.read(CHUNK)
+                if not b:
+                    break
+                fo.write(b)
+        return
+    copy_file(src, tmp)
+    size = Path(tmp).stat().st_size
+    with z.open(e['member']) as fi, open(tmp, 'r+b') as fo:
+        for _ in range(e['ranges']):
+            hdr = fi.read(12)
+            off, ln = struct.unpack('<QI', hdr)
+            if off + ln > size:
+                raise Bahaya('rentang patch di luar ukuran file')
+            data = fi.read(ln)
+            if len(data) != ln:
+                raise Bahaya('data patch terpotong')
+            fo.seek(off)
+            fo.write(data)
+        if fi.read(1):
+            raise Bahaya('data patch berlebih')
+
+
+def cmd_pasang(game, patch, backup):
+    game = Path(game)
+    backup = Path(backup) if backup else game.parent / (game.name + '_backup_asindo')
+    with zipfile.ZipFile(patch) as z:
+        try:
+            m = read_manifest(z)
+        except (Bahaya, KeyError, ValueError) as ex:
+            die(f'patch tidak sah: {ex}')
+        # 1) cek semua dulu
+        bad = []
+        for e in m['files']:
+            t = safe_join(game, e['path'])
+            if e['orig_sha256'] is None:
+                if t.exists() and sha256_file(t) != e['result_sha256']:
+                    bad.append(f"{e['path']}: file sudah ada dan berbeda")
+                continue
+            if not t.is_file():
+                bad.append(f"{e['path']}: tidak ditemukan")
+            elif sha256_file(t) not in (e['orig_sha256'], e['result_sha256']):
+                bad.append(f"{e['path']}: versi berbeda (game sudah di-update / file sudah diubah)")
+        if bad:
+            die('Patch TIDAK dipasang, tidak ada file yang diubah:\n  ' + '\n  '.join(bad))
+        # 2) backup + 3) tulis
+        backup.mkdir(parents=True, exist_ok=True)
+        log = []
+        for e in m['files']:
+            t = safe_join(game, e['path'])
+            if t.exists() and sha256_file(t) == e['result_sha256']:
+                print(f"sudah terpasang: {e['path']}")
+                continue
+            if t.exists():
+                b = safe_join(backup, e['path'])
+                if not b.exists():
+                    copy_file(t, b)
+            log.append({'path': e['path'], 'existed': t.exists()})
+            tmp = t.with_name('.' + t.name + '.asindo_tmp')
+            t.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                apply_one(z, e, t, tmp)
+                if sha256_file(tmp) != e['result_sha256']:
+                    raise Bahaya(f"hasil tidak cocok untuk {e['path']}")
+                os.replace(tmp, t)
+            except BaseException:
+                if tmp.exists():
+                    tmp.unlink()
+                raise
+            print(f"terpasang: {e['path']}")
+        old = []
+        lf = backup / 'backup_asindo.json'
+        if lf.exists():
+            old = json.loads(lf.read_text(encoding='utf-8'))
+        known = {x['path'] for x in old}
+        old += [x for x in log if x['path'] not in known]
+        lf.write_text(json.dumps(old, indent=1), encoding='utf-8')
+    print(f'Selesai. Backup file asli: {backup}')
+
+
+def cmd_kembalikan(game, backup):
+    game, backup = Path(game), Path(backup)
+    lf = backup / 'backup_asindo.json'
+    if not lf.is_file():
+        die('backup_asindo.json tidak ada di folder backup')
+    for x in json.loads(lf.read_text(encoding='utf-8')):
+        rel = check_rel(x['path'])
+        t = safe_join(game, rel)
+        if x['existed']:
+            b = safe_join(backup, rel)
+            guard_not_same(b, t)
+            copy_file(b, t)
+            print(f'dikembalikan: {rel}')
+        elif t.exists():
+            t.unlink()
+            print(f'dihapus (file tambahan mod): {rel}')
+    print('Selesai.')
+
+
+def main():
+    a = sys.argv[1:]
+    bk = None
+    if '--backup' in a:
+        i = a.index('--backup')
+        bk = a[i + 1]
+        del a[i:i + 2]
+    try:
+        if len(a) == 4 and a[0] == 'buat':
+            cmd_buat(a[1], a[2], a[3])
+        elif len(a) == 3 and a[0] == 'pasang':
+            cmd_pasang(a[1], a[2], bk)
+        elif len(a) == 3 and a[0] == 'kembalikan':
+            cmd_kembalikan(a[1], a[2])
+        else:
+            die(__doc__)
+    except Bahaya as e:
+        die(str(e))
+
+
+if __name__ == '__main__':
+    run(main)

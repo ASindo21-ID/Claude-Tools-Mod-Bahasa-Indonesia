@@ -1,0 +1,30 @@
+<Nama Game> - Bahasa Indonesia (ASindo) v1
+==========================================
+
+ISI
+- Semua teks game: dialog, menu, pengaturan, petunjuk, catatan/dokumen,
+  nama bab, ending, dan kredit.
+- Tulisan di gambar (<jumlah> tekstur): <daftar singkat: rambu, papan,
+  dokumen, surat, poster, ...>.
+- Pilihan bahasa "English" diganti menjadi "Indonesia (ASindo)".
+
+CARA PASANG
+1. Buka folder game (folder yang berisi "<Nama Game>.exe").
+2. Copy/ekstrak folder "<Game>_Data" dari zip ini ke folder itu, lalu pilih
+   Replace / Timpa.
+   File yang ditimpa (sebaiknya backup dulu):
+     <daftar file>
+3. Jalankan game, buka Pengaturan > Bahasa, pilih "Indonesia (ASindo)".
+
+CARA HAPUS
+- Kembalikan file backup, atau di Steam: klik kanan game > Properties >
+  Installed Files > Verify integrity of game files.
+
+CATATAN
+- Kalau game di-update oleh Steam, pasang ulang mod ini (atau tunggu versi
+  mod yang baru). Jangan pakai mod ini untuk versi game lain.
+- Yang sengaja dibiarkan: <merek/logo, koran yang tidak terbaca, ...>.
+- Nama orang, nama tempat, dan merek dibiarkan asli.
+- Gameplay tidak diubah sama sekali.
+
+ASindo

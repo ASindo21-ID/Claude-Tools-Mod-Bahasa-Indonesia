@@ -1,0 +1,89 @@
+# -*- coding: utf-8 -*-
+"""Kenali engine dan letak teks sebuah game (hanya MEMBACA, tidak mengubah apa pun).
+
+Pemakaian:
+  python3 -I cek_game.py FOLDER_GAME
+"""
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import die, run  # noqa: E402
+
+
+def human(n):
+    for u in ('B', 'KB', 'MB', 'GB'):
+        if n < 1024:
+            return f'{n:.0f} {u}'
+        n /= 1024
+    return f'{n:.1f} TB'
+
+
+def main():
+    if len(sys.argv) != 2:
+        die(__doc__)
+    root = Path(sys.argv[1])
+    if not root.is_dir():
+        die(f'bukan folder: {root}')
+    files = [p for p in root.rglob('*') if p.is_file() and not p.is_symlink()]
+    names = {p.name.lower() for p in files}
+    found = []
+
+    data_dirs = [d for d in root.rglob('*_Data') if d.is_dir() and ((d / 'globalgamemanagers').exists() or (d / 'data.unity3d').exists())]
+    for d in data_dirs:
+        kind = 'Unity'
+        if (d / 'Managed' / 'Assembly-CSharp.dll').exists():
+            kind += ' (Mono: teks hardcode bisa di-patch di Managed/Assembly-CSharp.dll)'
+        elif any(p.name == 'GameAssembly.dll' for p in d.parent.iterdir()):
+            kind += ' (IL2CPP: teks hardcode ada di global-metadata.dat, lebih sulit)'
+        ver = ''
+        try:
+            import UnityPy
+            gg = d / 'globalgamemanagers'
+            if gg.exists():
+                ver = UnityPy.load(str(gg)).file.unity_version
+        except Exception:
+            pass
+        found.append(f'{kind} {ver} -> folder data: {d}')
+        aa = d / 'StreamingAssets' / 'aa'
+        if (aa / 'catalog.json').exists() or (aa / 'catalog.bin').exists():
+            found.append('  Addressables ditemukan (StreamingAssets/aa). Bundle yang diubah perlu CRC di katalog dinolkan.')
+            loc = sorted(p.name for p in aa.rglob('localization-string-tables-*'))
+            if loc:
+                found.append('  Unity Localization: ' + ', '.join(loc[:12]) + (' ...' if len(loc) > 12 else ''))
+        if (d / 'resources.assets').exists():
+            found.append('  Cek TextAsset & MonoBehaviour (I2 Languages, tabel JSON/CSV) di resources.assets / sharedassets*.assets')
+
+    if any(n.endswith('.pak') for n in names):
+        found.append('Unreal Engine (.pak) - teks biasanya di file .locres di dalam .pak (perlu alat khusus Unreal).')
+    if any(n.endswith('.pck') for n in names):
+        found.append('Godot (.pck) - teks biasanya .csv/.translation/.tres di dalam .pck.')
+    if 'data.win' in names:
+        found.append('GameMaker (data.win) - perlu alat khusus GameMaker (mis. UndertaleModTool).')
+    if any(n.endswith('.rpa') or n.endswith('.rpy') or n.endswith('.rpyc') for n in names):
+        found.append("Ren'Py - teks di .rpy/.rpyc (Ren'Py punya sistem terjemahan bawaan: folder game/tl/).")
+    if any(n in ('rpg_core.js', 'rmmz_core.js') for n in names):
+        found.append('RPG Maker MV/MZ - teks di data/*.json (bisa langsung diedit).')
+    if any(n.endswith('.rgss3a') or n.endswith('.rgss2a') or n.endswith('.rgssad') for n in names):
+        found.append('RPG Maker VX/Ace/XP - teks di arsip RGSS (perlu dekripsi arsip).')
+    if not found:
+        found.append('Engine belum dikenali. Lihat file terbesar & file teks di bawah.')
+
+    print('== ENGINE ==')
+    for f in found:
+        print(f)
+    print('\n== 20 FILE TERBESAR ==')
+    for p in sorted(files, key=lambda p: -p.stat().st_size)[:20]:
+        print(f'{human(p.stat().st_size):>9}  {p.relative_to(root)}')
+    txt = [p for p in files if p.suffix.lower() in ('.txt', '.json', '.csv', '.xml', '.ini', '.loc', '.locres', '.po', '.tsv')]
+    print(f'\n== FILE TEKS POLOS ({len(txt)}) ==')
+    for p in txt[:60]:
+        print(f'{human(p.stat().st_size):>9}  {p.relative_to(root)}')
+    exe = [p for p in files if p.suffix.lower() in ('.exe', '.bat', '.cmd', '.ps1', '.sh', '.vbs')]
+    if exe:
+        print(f'\n[INGAT] Ada {len(exe)} file program/skrip. JANGAN dijalankan; game diperlakukan sebagai data saja.')
+
+
+if __name__ == '__main__':
+    run(main)
