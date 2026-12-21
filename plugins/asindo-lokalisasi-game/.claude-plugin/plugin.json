@@ -1,0 +1,15 @@
+{
+  "name": "asindo-lokalisasi-game",
+  "displayName": "ASindo - Lokalisasi Game Bahasa Indonesia",
+  "version": "1.0.0",
+  "description": "Skill + alat untuk membuat mod Bahasa Indonesia untuk game PC (fokus Unity): bongkar file game, terjemahkan teks dengan gaya ASindo, ganti tulisan di tekstur, verifikasi, dan buat paket/patch. Proyek komunitas, bukan produk resmi Anthropic.",
+  "author": {
+    "name": "ASindo",
+    "url": "https://github.com/ASindo21-ID"
+  },
+  "homepage": "https://github.com/ASindo21-ID/Claude-Tools-Mod-Bahasa-Indonesia",
+  "repository": "https://github.com/ASindo21-ID/Claude-Tools-Mod-Bahasa-Indonesia",
+  "license": "MIT",
+  "keywords": ["lokalisasi", "terjemahan", "bahasa-indonesia", "game", "mod", "unity", "localization"],
+  "icon": "./.claude-plugin/icon.png"
+}
