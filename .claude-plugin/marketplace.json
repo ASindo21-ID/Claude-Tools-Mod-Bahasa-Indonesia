@@ -1,0 +1,14 @@
+{
+  "name": "asindo-lokalisasi",
+  "description": "Plugin komunitas ASindo untuk melokalisasi game PC ke Bahasa Indonesia dengan Claude. Bukan produk resmi Anthropic.",
+  "owner": {
+    "name": "ASindo21-ID"
+  },
+  "plugins": [
+    {
+      "name": "asindo-lokalisasi-game",
+      "source": "./plugins/asindo-lokalisasi-game",
+      "description": "Skill + alat untuk membuat mod Bahasa Indonesia: bongkar file game (Unity), terjemahkan teks, ganti tulisan di tekstur, dan buat paket/patch."
+    }
+  ]
+}
