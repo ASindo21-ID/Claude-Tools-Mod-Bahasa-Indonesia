@@ -1,0 +1,33 @@
+# JANGAN pernah commit file game atau hasil mod (milik developer)
+*.assets
+*.resS
+*.resource
+*.bundle
+*.unity3d
+*.pak
+*.pck
+*.rpa
+data.win
+level[0-9]*
+globalgamemanagers*
+Assembly-CSharp*.dll
+GameAssembly.dll
+global-metadata.dat
+*.exe
+*.7z
+*.7z.[0-9]*
+*_7z.[0-9]*
+*.rar
+# zip hasil mod / patch (unggah lewat Releases, bukan commit)
+*.zip
+# font (sering berhak cipta)
+*.ttf
+*.otf
+# folder kerja
+kerja/
+work/
+mod/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
