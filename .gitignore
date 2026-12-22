@@ -5,8 +5,17 @@
 *.bundle
 *.unity3d
 *.pak
+*.utoc
+*.ucas
+*.uasset
+*.uexp
+*.ubulk
+*.locres
+*.ufont
+*.sig
 *.pck
 *.rpa
+*.rgss*a*
 data.win
 level[0-9]*
 globalgamemanagers*
