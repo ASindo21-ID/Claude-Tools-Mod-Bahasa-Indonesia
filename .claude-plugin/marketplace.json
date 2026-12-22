@@ -8,7 +8,7 @@
     {
       "name": "asindo-lokalisasi-game",
       "source": "./plugins/asindo-lokalisasi-game",
-      "description": "Skill + alat untuk membuat mod Bahasa Indonesia: bongkar file game (Unity), terjemahkan teks, ganti tulisan di tekstur, dan buat paket/patch."
+      "description": "Skill + alat untuk membuat mod Bahasa Indonesia: bongkar file game (Unity dan Unreal Engine 5), terjemahkan teks, ganti tulisan di tekstur, dan buat paket/patch."
     }
   ]
 }
