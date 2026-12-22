@@ -20,6 +20,39 @@ def human(n):
     return f'{n:.1f} TB'
 
 
+def unreal_info(paks, tocs, files):
+    """Ringkasan game Unreal: IoStore/pak, enkripsi, tanda tangan, versi, metode kompresi."""
+    out = ['Unreal Engine -> baca references/unreal.md. Alat: unreal_pak.py, unreal_iostore.py, '
+           'unreal_locres.py, unreal_tekstur.py']
+    try:
+        import unreal_util as UU
+    except Exception as e:  # pragma: no cover
+        return out + [f'  (unreal_util gagal dimuat: {e})']
+    if tocs:
+        out.append('  IoStore (UE5): aset .uasset ada di .utoc/.ucas; .pak berisi .locres/font/film/.ini')
+    if any(p.suffix.lower() == '.sig' for p in files):
+        out.append('  [PERHATIAN] ada file .sig: pak ditandatangani. File yang diubah bisa ditolak game.')
+    for p in sorted(paks)[:8]:
+        try:
+            k = UU.Pak(str(p))
+            loc = sum(1 for n in k.files if n.endswith('.locres'))
+            out.append(f'  {p.name}: pak v{k.ver}, {len(k.files)} file, {loc} .locres, '
+                       f'kompresi {[m for m in (k.methods or []) if m]}')
+            k.close()
+        except Exception as e:
+            out.append(f'  {p.name}: {e}')
+    for p in sorted(tocs)[:8]:
+        if p.name.lower() == 'global.utoc':
+            continue
+        try:
+            t = UU.Toc(str(p))
+            out.append(f'  {p.name}: utoc v{t.ver}, {len(t.files)} file, partisi {t.pcount}, '
+                       f'kompresi {[m for m in t.methods if m]}, signed={t.signed}')
+        except Exception as e:
+            out.append(f'  {p.name}: {e}')
+    return out
+
+
 def main():
     if len(sys.argv) != 2:
         die(__doc__)
@@ -55,8 +88,10 @@ def main():
         if (d / 'resources.assets').exists():
             found.append('  Cek TextAsset & MonoBehaviour (I2 Languages, tabel JSON/CSV) di resources.assets / sharedassets*.assets')
 
-    if any(n.endswith('.pak') for n in names):
-        found.append('Unreal Engine (.pak) - teks biasanya di file .locres di dalam .pak (perlu alat khusus Unreal).')
+    paks = [p for p in files if p.suffix.lower() == '.pak']
+    tocs = [p for p in files if p.suffix.lower() == '.utoc']
+    if paks or tocs:
+        found.extend(unreal_info(paks, tocs, files))
     if any(n.endswith('.pck') for n in names):
         found.append('Godot (.pck) - teks biasanya .csv/.translation/.tres di dalam .pck.')
     if 'data.win' in names:

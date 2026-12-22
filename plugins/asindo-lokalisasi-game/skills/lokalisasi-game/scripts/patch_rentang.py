@@ -6,7 +6,9 @@ Perintah:
   buat       FOLDER_ASLI FOLDER_MOD PATCH.zip
              FOLDER_MOD berisi file hasil mod dengan susunan folder yang sama seperti game.
              File berukuran sama -> disimpan rentang byte yang berbeda saja.
-             File berukuran beda / file baru -> disimpan utuh (biasanya kecil: dll, bundle teks, katalog).
+             File yang membesar dengan data tambahan di ujung (mis. .ucas hasil unreal_iostore.py patch)
+             -> disimpan rentang yang berbeda + ekor tambahannya saja.
+             File lain yang berukuran beda / file baru -> disimpan utuh (biasanya kecil: dll, bundle teks, katalog).
   pasang     FOLDER_GAME PATCH.zip [--backup FOLDER_BACKUP]
              1) Semua file asli dicek SHA-256 dulu (versi game harus sama persis); kalau ada satu saja
                 yang beda, TIDAK ADA file yang diubah.
@@ -35,13 +37,16 @@ GAP = 64
 MAX_MANIFEST = 4 << 20
 
 
-def diff_ranges(a, b):
-    """Rentang (offset, panjang) yang berbeda antara dua file berukuran sama."""
+def diff_ranges(a, b, limit=None):
+    """Rentang (offset, panjang) yang berbeda antara dua file (sampai `limit` byte pertama)."""
     out = []
+    if limit is None:
+        limit = Path(a).stat().st_size
     with open(a, 'rb') as fa, open(b, 'rb') as fb:
         base = 0
-        while True:
-            ca, cb = fa.read(CHUNK), fb.read(CHUNK)
+        while base < limit:
+            n = min(CHUNK, limit - base)
+            ca, cb = fa.read(n), fb.read(n)
             if not ca:
                 break
             if ca != cb:
@@ -64,6 +69,13 @@ def diff_ranges(a, b):
         else:
             merged.append((off, ln))
     return merged
+
+
+def grow_worth(o, p):
+    """Mode 'grow' hanya dipakai bila bagian awal file hampir sama (perubahan < 25% ukuran)."""
+    osz = o.stat().st_size
+    changed = sum(ln for _, ln in diff_ranges(o, p, osz))
+    return changed + (p.stat().st_size - osz) < 0.25 * p.stat().st_size
 
 
 def cmd_buat(asli, mod, out):
@@ -95,6 +107,19 @@ def cmd_buat(asli, mod, out):
                         buf.write(fp.read(ln))
                 ent.update(mode='ranges', member=f'data/{k}.bin', ranges=len(rs), member_size=buf.tell())
                 z.writestr(ent['member'], buf.getvalue())
+            elif o.is_file() and p.stat().st_size > o.stat().st_size and grow_worth(o, p):
+                osz = o.stat().st_size
+                rs = diff_ranges(o, p, osz)
+                buf = io.BytesIO()
+                with open(p, 'rb') as fp:
+                    for off, ln in rs:
+                        fp.seek(off)
+                        buf.write(struct.pack('<QI', off, ln))
+                        buf.write(fp.read(ln))
+                    fp.seek(osz)
+                    buf.write(fp.read())
+                ent.update(mode='grow', member=f'data/{k}.bin', ranges=len(rs), member_size=buf.tell())
+                z.writestr(ent['member'], buf.getvalue())
             else:
                 ent.update(mode='full', member=f'data/{k}.bin', member_size=p.stat().st_size)
                 z.write(p, ent['member'])
@@ -114,8 +139,12 @@ def read_manifest(z):
     for e in m['files']:
         e['path'] = check_rel(e['path'])
         check_rel(e['member'])
-        if e['mode'] not in ('ranges', 'full'):
+        if e['mode'] not in ('ranges', 'full', 'grow'):
             raise Bahaya('mode tidak dikenal')
+        if not isinstance(e.get('result_size'), int) or not 0 <= e['result_size'] < 1 << 40:
+            raise Bahaya('ukuran hasil tidak sah')
+        if e['mode'] == 'grow' and not (isinstance(e.get('orig_size'), int) and 0 <= e['orig_size'] < e['result_size']):
+            raise Bahaya('ukuran asli tidak sah')
         if z.getinfo(e['member']).file_size != e['member_size']:
             raise Bahaya(f"ukuran anggota zip tidak cocok: {e['member']}")
     return m
@@ -143,6 +172,18 @@ def apply_one(z, e, src, tmp):
                 raise Bahaya('data patch terpotong')
             fo.seek(off)
             fo.write(data)
+        if e['mode'] == 'grow':
+            if e.get('orig_size') is None or size != e['orig_size']:
+                raise Bahaya('ukuran file asli tidak cocok')
+            fo.seek(size)
+            want = e['result_size'] - size
+            got = 0
+            while got < want:
+                b = fi.read(min(CHUNK, want - got))
+                if not b:
+                    raise Bahaya('data patch terpotong')
+                fo.write(b)
+                got += len(b)
         if fi.read(1):
             raise Bahaya('data patch berlebih')
 

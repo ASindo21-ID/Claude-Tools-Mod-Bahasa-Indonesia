@@ -8,7 +8,7 @@
 - Tulis versi mod (v1, v2, ...). Kalau versi baru hanya menambah file, jelaskan apakah pengguna cukup menimpa saja.
 
 ## Untuk dibagikan ke pemain lain (publik)
-**Jangan unggah file game utuh** (.assets, .resS, .dll, .bundle) ke situs publik. Isinya milik developer.
+**Jangan unggah file game utuh** (.assets, .resS, .dll, .bundle, .pak, .utoc/.ucas) ke situs publik. Isinya milik developer.
 Gunakan patch kecil yang hanya berisi bagian yang berubah:
 ```
 python3 -I scripts/patch_rentang.py buat  FOLDER_GAME_ASLI  FOLDER_MOD  Mod_ASindo_patch.zip
@@ -21,7 +21,8 @@ python3 patch_rentang.py kembalikan  "C:/.../Nama Game"  "C:/.../Nama Game_backu
 ```
 - Patch memeriksa SHA-256 semua file sebelum mengubah apa pun. Kalau versi game berbeda, patch ditolak tanpa mengubah apa pun.
 - File asli dibackup otomatis.
-- Contoh nyata: mod tekstur 500 MB menjadi patch 3,4 MB.
+- File yang hanya bertambah di ujung (misalnya `.ucas` Unreal hasil `unreal_iostore.py patch`) disimpan sebagai rentang yang berubah + ekornya saja (mode `grow`).
+- Contoh nyata: mod tekstur Unity 500 MB menjadi patch 3,4 MB, dan mod Unreal Drunken Goddess 366 MB menjadi patch 1,1 MB.
 
 Catatan lisensi untuk dibagikan:
 - File terjemahan dan patch adalah karya Anda. File/aset game tetap milik developer.

@@ -12,6 +12,8 @@ CARA PASANG
 1. Buka folder game (folder yang berisi "<Nama Game>.exe").
 2. Copy/ekstrak folder "<Game>_Data" dari zip ini ke folder itu, lalu pilih
    Replace / Timpa.
+   (Unreal: copy folder "<Proyek>" dari zip; isinya Content\Paks\*.utoc dan
+   *.ucas. Kedua file WAJIB ditimpa bersamaan.)
    File yang ditimpa (sebaiknya backup dulu):
      <daftar file>
 3. Jalankan game, buka Pengaturan > Bahasa, pilih "Indonesia (ASindo)".

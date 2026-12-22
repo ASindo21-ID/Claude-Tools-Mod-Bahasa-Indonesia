@@ -2,7 +2,15 @@
 
 Plugin dan skill untuk **Claude** yang membantu membuat **mod Bahasa Indonesia** untuk game PC. Mulai dari membongkar file game, menerjemahkan semua teks dengan gaya bahasa yang enak dibaca, mengganti tulisan di gambar (rambu, dokumen, surat, poster), sampai membuat paket mod siap pasang.
 
-Dikembangkan dari pengalaman **ASindo** melokalisasi game-game Unity, misalnya Capsule Hotel dan No One to See: Pinebark Camp.
+Dikembangkan dari pengalaman **ASindo** melokalisasi game Unity (Capsule Hotel, No One to See: Pinebark Camp) dan Unreal Engine 5 (Drunken Goddess Reflux).
+
+| Engine | Status |
+|---|---|
+| Unity (Mono) | Didukung: tabel bahasa, TextAsset, teks scene, string DLL, tekstur |
+| Unity (IL2CPP) | Tabel & tekstur didukung, string hardcode belum |
+| Unreal Engine 5 (IoStore .utoc/.ucas) | Didukung sejak v1.1: teks di paket, tekstur, patch container. **Teruji di game** pada satu game: Drunken Goddess Reflux (UE 5.8) |
+| Unreal .pak / .locres, dan Unreal Engine 4 | **Eksperimental**: baca .pak, dump/build .locres. Menulis .pak belum didukung, belum teruji di game |
+| Engine lain | Panduan saja (lihat `references/engine-lain.md`) |
 
 > Proyek komunitas. **Bukan** produk resmi Anthropic.
 
@@ -23,7 +31,11 @@ Dikembangkan dari pengalaman **ASindo** melokalisasi game-game Unity, misalnya C
 | `pratinjau_grid.py` | Pratinjau gambar dengan grid koordinat |
 | `cek_karakter.py` | Cek karakter terjemahan yang tidak ada di font game |
 | `buat_paket.py` | ZIP + BACA DULU.txt, dipecah otomatis per 400 MiB |
-| `patch_rentang.py` | Patch kecil (hanya byte yang berubah) + pemasang dengan backup & cek versi |
+| `patch_rentang.py` | Patch kecil (hanya byte yang berubah / ekor tambahan) + pemasang dengan backup & cek versi |
+| `unreal_pak.py` | Unreal .pak (v3-v12, tanpa enkripsi): daftar, ambil, cari teks |
+| `unreal_iostore.py` | Unreal 5 IoStore .utoc/.ucas: daftar, ambil, cari teks, **patch** (ganti paket + hash, terverifikasi) |
+| `unreal_locres.py` | File .locres (tabel terjemahan standar UE): dump JSON & build ulang |
+| `unreal_tekstur.py` | Tekstur Unreal: daftar, ambil PNG, encode ulang (BC7/DXT/RGBA) |
 
 ## Cara pasang
 
@@ -39,12 +51,18 @@ Dikembangkan dari pengalaman **ASindo** melokalisasi game-game Unity, misalnya C
 
 Fitur **eksekusi kode / pembuatan file** di Claude harus aktif, karena skill ini menjalankan skrip Python. Di akun Team/Enterprise, admin organisasi bisa membatasi penambahan plugin.
 
-### Di Claude Code (terminal)
+### Di Claude Code (terminal / aplikasi desktop)
 ```bash
 claude plugin marketplace add ASindo21-ID/Claude-Tools-Mod-Bahasa-Indonesia
 claude plugin install asindo-lokalisasi-game@asindo-lokalisasi
 pip install -r <folder plugin>/skills/lokalisasi-game/scripts/requirements.txt
+# khusus game Unreal:
+pip install -r <folder plugin>/skills/lokalisasi-game/scripts/requirements-unreal.txt
 ```
+Di Claude Code, semua pekerjaan berjalan **di komputer Anda sendiri**. Claude membaca file game langsung dari folder yang Anda buka, menjalankan skrip dengan Python Anda, dan menulis hasilnya ke disk Anda. Tidak perlu upload, dan tidak ada batas ukuran kirim. Claude Code meminta izin sebelum mengedit file atau menjalankan perintah. Saran:
+- Buka **salinan** folder game (atau folder kerja terpisah), jangan langsung folder instalasi Steam.
+- Baca dulu perintah yang diminta izinnya sebelum menyetujui.
+- Pemakaian token sebanding dengan jumlah teks game. Game besar bisa makan banyak kuota.
 
 ## Cara pakai
 Buka chat baru, ketik `/` lalu pilih **lokalisasi-game** (atau cukup minta langsung), kirim file game Anda, lalu tulis misalnya:
@@ -66,7 +84,7 @@ Detail: [SECURITY.md](SECURITY.md).
 
 ## Hukum & etika
 - Gunakan hanya untuk game yang Anda **beli secara sah**.
-- **Jangan unggah file game** (asli maupun hasil mod) ke repo ini atau ke situs publik. Untuk berbagi, pakai patch kecil (`patch_rentang.py`) yang hanya berisi perubahan.
+- **Jangan unggah file game** (asli maupun hasil mod, termasuk .pak/.utoc/.ucas) ke repo ini atau ke situs publik. Untuk berbagi, pakai patch kecil (`patch_rentang.py`) yang hanya berisi perubahan.
 - Game, aset, dan font bawaan game adalah milik developernya. Lisensi MIT repo ini hanya untuk **alat dan dokumentasi** di sini.
 - Hormati developer: kalau mereka melarang mod, jangan disebarkan. Banyak developer indie justru senang kalau dihubungi.
 
@@ -77,10 +95,13 @@ plugins/asindo-lokalisasi-game/
   .claude-plugin/plugin.json               manifest plugin
   skills/lokalisasi-game/
     SKILL.md                               instruksi utama untuk Claude
-    references/                            gaya bahasa, Unity, tekstur, distribusi, engine lain
+    references/                            gaya bahasa, Unity, Unreal, tekstur, distribusi, engine lain
     scripts/                               alat Python
-    templates/                             BACA DULU, contoh peta DLL, contoh job tekstur
+    templates/                             BACA DULU, contoh peta DLL, contoh job tekstur, contoh tabel Unreal
 ```
+
+## Riwayat versi
+Lihat [CHANGELOG.md](CHANGELOG.md).
 
 ## Kontribusi
 Laporan bug, perbaikan, dan dukungan engine baru dipersilakan lewat Issue / Pull Request. Lihat [CONTRIBUTING.md](CONTRIBUTING.md).

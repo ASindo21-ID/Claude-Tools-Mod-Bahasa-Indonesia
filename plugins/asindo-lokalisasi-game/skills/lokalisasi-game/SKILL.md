@@ -1,20 +1,23 @@
 ---
 name: lokalisasi-game
-description: Lokalisasi (mod bahasa) game PC ke Bahasa Indonesia gaya ASindo. Mulai dari membongkar file game (terutama Unity), menerjemahkan semua teks, mengganti tulisan di tekstur, sampai membuat paket mod siap pasang. Pakai saat pengguna ingin menerjemahkan game, membuat mod/patch bahasa Indonesia, atau mengirim file game untuk dilokalisasi.
+description: Lokalisasi (mod bahasa) game PC ke Bahasa Indonesia gaya ASindo. Mulai dari membongkar file game (Unity dan Unreal Engine 5; Unreal Engine 4 secara eksperimental), menerjemahkan semua teks, mengganti tulisan di tekstur, sampai membuat paket mod siap pasang. Pakai saat pengguna ingin menerjemahkan game, membuat mod/patch bahasa Indonesia, atau mengirim file game untuk dilokalisasi.
 ---
 
 # Lokalisasi Game ke Bahasa Indonesia (gaya ASindo)
 
 Skill ini memandu pembuatan mod bahasa Indonesia untuk game PC. Hasil akhirnya berupa paket yang tinggal ditimpa ke folder game, atau patch kecil. Kualitasnya harus setara terjemahan resmi, dan pengguna tidak boleh sampai perlu mengunduh atau mengirim ulang game karena ada yang terlewat.
 
-Semua skrip ada di folder `scripts/` di samping file ini. Jalankan dengan `python3 -I scripts/<nama>.py`. Setiap skrip punya bantuan (jalankan tanpa argumen). Sebelum skrip pertama, pasang dependensinya sekali: `pip install -r scripts/requirements.txt` (tambahkan `--break-system-packages` kalau sistem memintanya).
+Semua skrip ada di folder `scripts/` di samping file ini. Jalankan dengan `python3 -I scripts/<nama>.py`. Setiap skrip punya bantuan (jalankan tanpa argumen). Sebelum skrip pertama, pasang dependensinya sekali: `pip install -r scripts/requirements.txt` (tambahkan `--break-system-packages` kalau sistem memintanya). Untuk game Unreal, tambah `scripts/requirements-unreal.txt`. Paket `pyooz` di dalamnya adalah pihak ketiga, jadi minta izin pengguna dulu.
+
+Kalau berjalan di **Claude Code** (langsung di komputer pengguna): jangan menulis ke folder instalasi game. Kerjakan di salinan atau folder kerja terpisah. Taruh hasil di folder `mod/`, lalu jelaskan ke pengguna cara memasangnya (atau pakai `patch_rentang.py pasang`, yang membuat backup otomatis). Minta izin sebelum memasang paket Python.
 
 Dokumen rujukan (baca sesuai kebutuhan):
 - `references/gaya-bahasa.md`: aturan gaya bahasa ASindo dan glosarium. **Wajib dibaca sebelum menerjemahkan.**
 - `references/unity.md`: semua letak teks di game Unity dan cara mengubahnya.
 - `references/tekstur.md`: resep mengganti tulisan di gambar (rambu, kertas, papan transparan, cap, tulisan tangan).
 - `references/distribusi.md`: paket ZIP, patch kecil, isi BACA DULU, dan batas ukuran.
-- `references/engine-lain.md`: catatan untuk Ren'Py, RPG Maker, Godot, Unreal, dan GameMaker.
+- `references/unreal.md`: Unreal Engine 4/5. Isinya .pak, IoStore (.utoc/.ucas), .locres, tabel teks di paket Zen, tekstur, dan patch container. IoStore UE5 sudah teruji di game (satu game, UE 5.8); .pak/.locres dan UE4 masih eksperimental.
+- `references/engine-lain.md`: catatan untuk Ren'Py, RPG Maker, Godot, dan GameMaker.
 
 ---
 
@@ -46,7 +49,7 @@ Cek sisa ruang disk sebelum mengekstrak game besar. Jangan memaksa ekstrak arsip
 ```
 python3 -I scripts/cek_game.py kerja/asli/<folder game>
 ```
-Untuk Unity, lanjut ke `references/unity.md`. Untuk engine lain, baca `references/engine-lain.md` dan beri tahu pengguna kalau alat di sini belum mendukung engine tersebut. Jangan menebak-nebak.
+Untuk Unity, lanjut ke `references/unity.md`. Untuk Unreal, lanjut ke `references/unreal.md` dan sampaikan statusnya: jalur IoStore UE5 sudah teruji di satu game (UE 5.8), sedangkan .pak/.locres dan UE4 masih eksperimental. Untuk engine lain, baca `references/engine-lain.md` dan beri tahu pengguna kalau alat di sini belum mendukung engine tersebut. Jangan menebak-nebak. Pak/container yang **terenkripsi** tidak didukung. Jangan mencari atau menebak AES key.
 
 ### Langkah 2: Inventaris SEMUA teks (jangan ada yang terlewat)
 Kumpulkan semua sumber teks sebelum menerjemahkan apa pun:
@@ -55,6 +58,7 @@ Kumpulkan semua sumber teks sebelum menerjemahkan apa pun:
 - String hardcode di DLL: `dll_string.py dump`. Pilih yang tampil ke pemain, seperti nama bahasa, notifikasi, dan fallback.
 - Tulisan di tekstur: `tekstur.py list --cari sign,poster,paper,label,note,doc,menu,text,logo`, lalu lihat gambarnya.
 - Subtitle video, kredit, dan nama bab.
+- Unreal: `.locres`, tabel teks di paket (`unreal_iostore.py cari "kalimat dari game"`), dan tekstur UI (`unreal_tekstur.py list`). Lihat `references/unreal.md`.
 
 Cek apakah game **sudah punya terjemahan Indonesia resmi**. Kalau sudah ada, tanyakan ke pengguna: pakai versi resmi lalu dirapikan (direkomendasikan bila kualitasnya baik), atau diterjemahkan ulang.
 
@@ -73,7 +77,7 @@ Laporkan ringkas ke pengguna: berapa string yang ditemukan, berapa tekstur bertu
 - Watermark hanya di nama bahasa dan/atau kredit.
 
 ### Langkah 5: Bangun file teks
-Gunakan skrip sesuai sumbernya (lihat `references/unity.md`). Setiap skrip memverifikasi hasilnya sendiri. Kalau skrip menolak (misalnya tag tidak cocok, donor DLL habis, atau ukuran berbeda), **perbaiki penyebabnya**. Jangan memaksa.
+Gunakan skrip sesuai sumbernya (lihat `references/unity.md` atau `references/unreal.md`). Setiap skrip memverifikasi hasilnya sendiri. Kalau skrip menolak (misalnya tag tidak cocok, donor DLL habis, atau ukuran berbeda), **perbaiki penyebabnya**. Jangan memaksa.
 
 ### Langkah 6: Tekstur bertulisan
 Ikuti `references/tekstur.md`. **Default-nya: semua tulisan di tekstur yang bisa dibaca pemain di dalam game ikut diterjemahkan.** Termasuk:
@@ -93,6 +97,7 @@ Setiap tekstur dicek secara visual: buat pratinjau sebelum/sesudah dengan `prati
 
 ### Langkah 7: Verifikasi menyeluruh (sebelum menyerahkan)
 - Muat ulang setiap file hasil (UnityPy) dan pastikan jumlah objek sama dan teks/gambar terbaca.
+- Unreal: `unreal_iostore.py patch` harus berakhir dengan `VERIFIKASI OK`. Ambil ulang paket dari container hasil, lalu parse semua tabel. Round-trip parser tabel buatan sendiri harus identik byte per byte sebelum dipakai.
 - Pastikan byte di luar bagian yang diubah identik dengan aslinya. `patch_rentang.py buat` menunjukkan rentang perubahannya.
 - Cek PSNR tekstur (keluaran `tekstur.py build`; nilai < 28 berarti ada yang salah).
 - Cek ulang alur pilihan bahasa: label baru tampil, dan bahasa lain tidak rusak.
@@ -119,4 +124,6 @@ Kirim file hasilnya, lalu jelaskan singkat: apa saja yang diterjemahkan, cara pa
 - **IL2CPP** (ada `GameAssembly.dll`, tanpa `Managed/Assembly-CSharp.dll`): string hardcode ada di `global-metadata.dat`. Skrip DLL di sini tidak mendukungnya, jadi beri tahu pengguna.
 - **Game di-update** maka mod harus dibuat ulang. Selalu tulis catatan ini di BACA DULU.
 - **Batas pengiriman pengguna** (jumlah file per pesan, ukuran): minta file dipecah (7z multi-part) dan tunggu sampai lengkap.
+- **Unreal IoStore:** hasil patch berupa `.utoc` + `.ucas` utuh (besar). Pemain wajib menimpa keduanya bersamaan. Untuk berbagi, `patch_rentang.py` hanya menyimpan ekor tambahan `.ucas` (contoh: 366 MB jadi 1,1 MB).
+- **Unreal .pak:** repo belum bisa menulis `.pak`. Kalau teks hanya ada di `.locres` di dalam pak, katakan terus terang ke pengguna (lihat `references/unreal.md`).
 - **Ukuran paket:** tekstur di `.resS` membuat file yang perlu dikirim besar. Kalau terlalu besar, tawarkan patch kecil, atau prioritaskan tekstur yang penting saja.

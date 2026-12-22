@@ -1,0 +1,13 @@
+# Tambahan untuk game Unreal Engine. Pasang: pip install -r requirements-unreal.txt
+# (requirements.txt utama juga perlu untuk tekstur & alat lain)
+#
+# pyooz  : dekompresi Oodle (kompresi bawaan UE5). Paket pihak ketiga berlisensi GPL-3.0-or-later,
+#          dipasang terpisah oleh pengguna dan TIDAK dibundel di repo ini. Ada wheel siap pakai
+#          untuk Windows, macOS, dan Linux. Hanya perlu bila game memakai Oodle.
+# blake3 : menghitung ulang hash chunk IoStore UE5 (CC0/Apache-2.0).
+pyooz>=0.0.8
+blake3>=0.4
+texture2ddecoder>=1.0.4
+etcpak>=0.9.8
+numpy>=1.24
+Pillow>=10.3
