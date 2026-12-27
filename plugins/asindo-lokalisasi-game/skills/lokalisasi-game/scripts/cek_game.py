@@ -117,6 +117,30 @@ def marmalade_info(dzs, files):
     return out
 
 
+def pak_unreal(p):
+    """True kalau .pak punya magic footer Unreal (0x5A6F12E1). File .pak Chromium/CEF tidak punya."""
+    try:
+        with open(p, 'rb') as f:
+            f.seek(0, 2)
+            n = f.tell()
+            f.seek(max(0, n - 512))
+            return b'\xe1\x12\x6f\x5a' in f.read()
+    except OSError:
+        return False
+
+
+def i2_ada(d):
+    """Cari nama objek I2Languages di file aset utama (tanpa memuat UnityPy)."""
+    for nama in ('resources.assets', 'sharedassets0.assets', 'data.unity3d'):
+        f = d / nama
+        try:
+            if f.is_file() and f.stat().st_size < (1 << 30) and b'I2Languages' in f.read_bytes():
+                return True
+        except OSError:
+            pass
+    return False
+
+
 def main():
     if len(sys.argv) != 2:
         die(__doc__)
@@ -151,8 +175,25 @@ def main():
                 found.append('  Unity Localization: ' + ', '.join(loc[:12]) + (' ...' if len(loc) > 12 else ''))
         if (d / 'resources.assets').exists():
             found.append('  Cek TextAsset & MonoBehaviour (I2 Languages, tabel JSON/CSV) di resources.assets / sharedassets*.assets')
+        if i2_ada(d):
+            found.append('  I2 Localization ditemukan (objek "I2Languages"). Tanpa typetree -> unity_i2.py cari/dump/build.')
+        ba = d / 'Resources' / 'browser_assets'
+        if ba.is_file():
+            try:
+                with open(ba, 'rb') as fh:
+                    kepala = fh.read(10)
+            except OSError:
+                kepala = b''
+            if kepala[1:] == b'zfbRes_v1':
+                found.append(f'  Halaman web tertanam (ZFBrowser): Resources/browser_assets, {ba.stat().st_size // (1 << 20)} MB. '
+                             f'Bongkar dengan zfb_res.py list/ekstrak; teks bisa berupa HTML atau gambar halaman.')
 
-    paks = [p for p in files if p.suffix.lower() == '.pak']
+    semua_pak = [p for p in files if p.suffix.lower() == '.pak']
+    paks = [p for p in semua_pak if pak_unreal(p)]
+    cef = [p for p in semua_pak if p not in paks]
+    if cef:
+        found.append(f'  {len(cef)} file .pak milik Chromium/CEF (browser tertanam, mis. cef.pak, locales/*.pak): '
+                     f'BUKAN Unreal, diabaikan.')
     tocs = [p for p in files if p.suffix.lower() == '.utoc']
     if paks or tocs:
         found.extend(unreal_info(paks, tocs, files))

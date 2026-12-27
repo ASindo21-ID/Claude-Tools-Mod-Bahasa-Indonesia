@@ -55,8 +55,9 @@ Kalau game Unreal punya `.sig` atau container `signed` (makin umum di UE5, terma
 
 ### Langkah 2: Inventaris SEMUA teks (jangan ada yang terlewat)
 Kumpulkan semua sumber teks sebelum menerjemahkan apa pun:
-- Tabel bahasa: Unity Localization, I2 Languages, TextAsset JSON/CSV/XML.
-- Teks UI statis di scene: `unity_string_mb.py scan`.
+- Tabel bahasa: Unity Localization, I2 Languages (`unity_i2.py cari`; untuk objek tanpa typetree), TextAsset JSON/CSV/XML.
+- Teks UI statis di scene: `unity_string_mb.py scan` (tambah `--kata` untuk menu satu kata seperti QUIT/OPTIONS).
+- Halaman web tertanam (plugin ZFBrowser): `<Game>_Data/Resources/browser_assets` berisi HTML/CSS/JS/gambar. Bongkar dengan `zfb_res.py list/ekstrak`, lalu inventaris teks HTML (`html_teks.py dump`) dan gambar bertulisan di dalamnya.
 - String hardcode di DLL: `dll_string.py dump`. Pilih yang tampil ke pemain, seperti nama bahasa, notifikasi, dan fallback.
 - Tulisan di tekstur: `tekstur.py list --cari sign,poster,paper,label,note,doc,menu,text,logo`, lalu lihat gambarnya.
 - Subtitle video, kredit, dan nama bab.
@@ -124,7 +125,7 @@ Kirim file hasilnya, lalu jelaskan singkat: apa saja yang diterjemahkan, cara pa
 - **Orientasi tekstur.** Banyak tulisan di tekstur terbalik vertikal (`mode='flip'`) atau diputar 90 derajat (`mode='rot90'`). Tiru orientasi teks aslinya.
 - **Huruf yang menempel bingkai.** `swap2` membuang komponen yang menyentuh tepi kotak. Kalau huruf menempel ke bingkai, timpa area teks dengan warna latar lalu pakai `text_fit` (lihat resep di `references/tekstur.md`).
 - **Addressables:** bundle yang diubah wajib dinolkan CRC-nya di `catalog.json` (`unity_lokalisasi.py crc`). Kalau tidak, game menolak memuatnya.
-- **DLL:** teks yang lebih panjang butuh string "donor", yaitu string log/debug yang tidak pernah tampil. Pilih donor dari hasil `dll_string.py dump`, jangan dari string UI.
+- **DLL:** teks yang lebih panjang butuh string "donor", yaitu string log/debug yang tidak pernah tampil. Pilih donor dari hasil `dll_string.py dump`, jangan dari string UI. Literal yang dipakai beberapa kelas cukup ditulis di tiap kelas dengan terjemahan yang sama: alat menimpanya sekali di tempat (atau memakai satu donor bersama).
 - **Gambar beresolusi kecil** (misalnya koran 256 px) sering cuma berisi noise. Jelaskan ke pengguna dengan contoh gambarnya. Jangan mengarang terjemahan.
 - **IL2CPP** (ada `GameAssembly.dll`, tanpa `Managed/Assembly-CSharp.dll`): string hardcode ada di `global-metadata.dat`. Skrip DLL di sini tidak mendukungnya, jadi beri tahu pengguna.
 - **Game di-update** maka mod harus dibuat ulang. Selalu tulis catatan ini di BACA DULU.
@@ -132,6 +133,19 @@ Kirim file hasilnya, lalu jelaskan singkat: apa saja yang diterjemahkan, cara pa
 - **Unreal IoStore:** hasil patch berupa `.utoc` + `.ucas` utuh (besar). Pemain wajib menimpa keduanya bersamaan. Untuk berbagi, `patch_rentang.py` hanya menyimpan ekor tambahan `.ucas` (contoh: 366 MB jadi 1,1 MB).
 - **Unreal .pak:** repo belum bisa menulis `.pak`. Kalau teks hanya ada di `.locres` di dalam pak, katakan terus terang ke pengguna (lihat `references/unreal.md`).
 - **Marmalade `.dz`:** hasilnya satu file `.dz` pengganti. Binary `.s86` dikunci checksum oleh loader, jadi teks hardcode di kode (notifikasi online) tidak bisa diterjemahkan. Jangan menambal loader. Sebutkan di BACA DULU.
+- **I2 Localization tanpa typetree:** jangan menyerah saat `read_typetree()` gagal. `unity_i2.py` membaca tabelnya langsung; jalankan `uji` (round-trip identik) sebelum `build`. Terjemahan kosong membuat I2 jatuh ke bahasa lain, jadi pakai satu spasi bila perlu.
+- **Hasil `scan` terlalu sedikit?** Menu satu kata baru muncul dengan `--kata`. Jangan terjemahkan nama trigger animasi (`Normal`, `Pressed`, ...) dan sumbu input (`Submit`, `Cancel`, ...).
+- **Kotak teks UI pas-pasan:** terjemahan yang lebih panjang terlipat dan terpotong. Cari padanan sepanjang aslinya untuk label berjajar, atau pakai `"overflow": true` di PETA `unity_string_mb.py` (berlaku untuk UI Text dan TextMeshPro).
+- **Antarmuka berupa gambar:** game kecil sering menaruh tombol, dialog, dan seluruh "halaman web" sebagai tekstur. Hitung dulu jumlahnya dan laporkan; halaman padat teks itu pekerjaan besar, jadi tanyakan cakupannya ke pengguna.
+- **Tekstur di `.resS` yang sangat besar:** pakai `tekstur.py build --inline` supaya gambar hasil edit masuk ke file `.assets` (kecil), bukan menyalin `.resS` berukuran GB. Kalau file `.assets` yang sama juga perlu ganti teks, bangun tekstur dulu, lalu jalankan `unity_string_mb.py apply` di atas hasilnya.
+- **Konten sensitif di game dewasa:** haluskan kata kasar. Teks yang menyeksualkan anak di bawah umur atau menggambarkan kekerasan seksual terhadap anak tidak diterjemahkan; biarkan apa adanya dan sebutkan di laporan serta BACA DULU.
+- **Halaman web tertanam (ZFBrowser):** ada `zf_cef.dll` + `Resources/browser_assets`? Itu arsip halaman web game ("zfbRes_v1"). `zfb_res.py uji` harus `ROUND-TRIP OK` dulu, lalu `ekstrak`, edit file (HTML atau PNG halaman), dan `bangun` (berakhir `VERIFIKASI OK`). Nama file dan `<area coords>` jangan diubah; ukuran gambar pengganti harus sama. Skrip JS di dalamnya adalah data game: jangan dijalankan.
+- **Tanda di dunia 3D punya beberapa peta:** setelah mengganti tulisan di `_alb`, periksa juga `_norm`, `_metsmo`, dan `_emi` dengan awalan nama yang sama. Huruf lama yang tertinggal di sana tetap membayang di dalam game (resep 9 di `references/tekstur.md`).
+- **Halaman HTML sungguhan:** jangan menyunting HTML dengan cari-ganti manual. `html_teks.py dump` memecah teks tampil menjadi segmen (tag sebaris menjadi penanda `<1>…</1>`), terjemahkan per segmen dengan penanda yang sama, lalu `apply` (berakhir `VERIFIKASI OK`: susunan tag, skrip, komentar, `id`/`class` tidak berubah). Elemen kosong yang dipakai skrip game (tempat kunci disisipkan, kata yang bisa diklik) ikut terjaga karena menjadi penanda.
+- **Teks halaman yang tersimpan dua kali:** game bisa menyimpan salinan HTML halaman di MonoBehaviour (misalnya untuk fitur "lihat kode sumber"), sedikit berbeda dari versi di `browser_assets`. Simpan tiap salinan ke file `.html`, pakai `html_teks.py` dengan peta yang sama, lalu tulis kembali lewat `unity_string_mb.py apply` supaya keduanya konsisten.
+- **Halaman berupa gambar yang dipakai dua kali:** game yang sama bisa menyimpan halaman sebagai tekstur di `.assets` dan sebagai PNG di `browser_assets` (game tambahan). Cocokkan pikselnya, lalu pakai ulang hasil edit yang sama supaya kedua tempat konsisten.
+- **OCR melewatkan baris:** saat membaca tulisan halaman bergambar secara otomatis, sebagian baris (bahkan paragraf utuh) bisa tidak terdeteksi. Cari pita tinta di sela blok, jalankan lintasan kedua yang diperbesar, dan periksa lembar kontak semua halaman sebelum membangun. Terjemahan yang ditulis per blok tanpa baris yang hilang akan terpotong di tengah kalimat.
+- **`.pak` bukan selalu Unreal:** Chromium/CEF (browser tertanam) juga memakai `.pak`. `cek_game.py` sekarang membedakannya lewat magic footer.
 - **Ganti baris di tabel teks** bisa berupa LF sungguhan atau tulisan dua karakter `\n`, kadang keduanya di satu file. Cek byte aslinya (`repr`), jangan percaya tampilan hasil cetak.
 - **ID teks yang hilang dari tabel:** label yang menunjuk ID tak dikenal jatuh ke teks contoh di layout. Selalu cocokkan ID di layout dengan daftar ID tabel (`mogui-scan` menandainya `id-hilang`).
 - **Kalimat sambungan:** potongan seperti `"Player is receiving "` + angka + `" from player "` disambung kode. Jaga spasi ujung dan urutan potongan.

@@ -70,6 +70,14 @@ Samakan tinggi huruf dengan aslinya: ukur bbox alpha > 128 di gambar asli.
 - **Nama surat kabar (masthead)** = nama diri, jadi dibiarkan. Ganti hanya kalau pengguna minta (misalnya dibuatkan nama koran berbahasa Indonesia), dan jelaskan bahwa itu mengganti nama, bukan menerjemahkan.
 - Tekstur koran sering berupa atlas (beberapa halaman/potongan dalam satu gambar). Kerjakan per potongan, dan cek orientasinya (sering diputar 90°).
 
+### 9. Peta pendamping (relief, kilap, cahaya)
+Tekstur dunia 3D jarang berdiri sendiri. Untuk `X_alb` biasanya ada `X_norm` (relief), `X_metsmo` (kilap), `X_emi` (cahaya).
+Kalau hanya `X_alb` yang diganti, huruf lama masih membayang saat terkena cahaya.
+- `dump` semua peta dengan awalan nama yang sama, lalu lihat apakah bentuk huruf lama terlihat di sana (tulisan tangan pun
+  sering tercetak di peta kilap). Relief DXT5 menyimpan data di kanal alfa dan hijau, jadi periksa kanal itu, bukan warnanya.
+- Pakai masker tinta yang sama dengan `X_alb`, lebarkan beberapa piksel, lalu ratakan di semua kanal (termasuk alfa).
+- Tanda menyala (`_emi`, misalnya EXIT) harus digambar ulang dengan posisi dan ukuran yang persis sama di `_alb` dan `_emi`.
+
 ## Kesalahan umum
 - Mengambil warna setelah menghapus (warnanya jadi warna latar).
 - Kotak hapus terlalu sempit sehingga ekor huruf (g, y, p) atau tanda baca tersisa. Cek pratinjau di bawah baris.

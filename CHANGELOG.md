@@ -1,5 +1,46 @@
 # Riwayat versi
 
+## v1.3.0 (Desember 2026)
+Dukungan **I2 Localization tanpa typetree**, **halaman web tertanam ZFBrowser** (`Resources/browser_assets`), dan
+**halaman HTML**, ditambah perbaikan pemindaian teks Unity. Dari pengalaman melokalisasi The Game of Life 2 (Unity 2022.3,
+IL2CPP), Welcome to the Game (Unity 2017.2, Mono), dan Welcome to the Game II (Unity 2018.2, Mono).
+- **Terverifikasi di tingkat berkas** (27 Desember 2026): file hasil dibaca ulang dan dicocokkan dengan aslinya.
+  Round-trip identik pada dua arsip `browser_assets` (130 dan 742 file) dan 175 + 157 dokumen HTML.
+  **Belum teruji di game.**
+
+Baru:
+- `unity_i2.py`: tabel bahasa I2 (`I2Languages`) yang tidak membawa typetree: `cari`, `dump`, `build`, `uji`.
+  Hanya string kolom bahasa yang diganti, byte lain disalin apa adanya. `build` memeriksa tag/placeholder dan memuat
+  ulang hasilnya. Susunan I2 2.8.x teruji pada satu game; susunan lama dikenali tetapi belum teruji.
+- `zfb_res.py`: arsip halaman web milik plugin ZFBrowser / Embedded Browser (penanda `zfbRes_v1`): `list`, `ekstrak`,
+  `bangun`, `uji`. `bangun` hanya mengganti file yang sudah ada (nama sama persis), menyesuaikan ukuran dan offset,
+  lalu memverifikasi seluruh isi arsip hasil.
+- `html_teks.py`: teks di file HTML: `dump` (per kalimat, tag sebaris menjadi penanda bernomor), `apply` (menolak kalau
+  penanda tidak cocok, lalu memastikan tag, skrip, CSS, dan komentar tidak berubah), `uji`.
+
+Diperbaiki:
+- `unity_string_mb.py`: **bug perataan 4 byte**. Setelah menemukan string yang panjangnya bukan kelipatan 4, pemindai
+  bergeser dari batas kata sehingga semua string sesudahnya di objek itu terlewat. Akibatnya `m_Text` pada UI Text
+  (label menu, tombol) tidak pernah ditemukan. Hasil `scan` versi lama bisa jauh lebih sedikit dari yang sebenarnya.
+- `cek_game.py`: file `.pak` milik Chromium/CEF (browser tertanam) tidak lagi dikira Unreal Engine.
+
+Diubah:
+- `unity_string_mb.py`: opsi `scan --kata` (ikutkan label satu kata seperti QUIT/OPTIONS), teks dengan karakter kontrol
+  nyasar di akhir tetap terbaca, dan entri PETA boleh diberi `"overflow": true` (UI Text dan TextMeshPro) supaya teks
+  satu baris yang lebih panjang dari kotaknya melebar, bukan terlipat.
+- `dll_string.py`: literal yang dipakai beberapa kelas dengan terjemahan yang sama ditimpa sekali di tempat, dan satu
+  donor dipakai bersama untuk teks baru yang sama. Donor tidak lagi cepat habis.
+- `unity_util.py`: `load()` mengambil versi Unity dari file game bila bundle dibuat dengan versi dibuang
+  ("No valid Unity version found"); fungsi baru `versi_game()`.
+- `cek_game.py`: melaporkan bila ada objek `I2Languages` atau `Resources/browser_assets` milik ZFBrowser, dan mengarahkan
+  ke alat yang sesuai.
+- `references/unity.md`: bagian B2 (I2 tanpa typetree), B3 (bundle tanpa versi), C2 (halaman web tertanam dan HTML),
+  serta catatan baru untuk teks scene, TextMeshPro, dan literal bersama di DLL.
+- `references/tekstur.md`: resep 9, peta pendamping (relief, kilap, cahaya).
+- `SKILL.md`: inventaris menyebut alat baru dan `--kata`; pelajaran baru (antarmuka berupa gambar, `tekstur.py build
+  --inline` untuk `.resS` besar, konten sensitif, `.pak` CEF, halaman web tertanam, halaman HTML, halaman yang tersimpan
+  dua kali, baris yang terlewat OCR, peta pendamping).
+
 ## v1.2.0 (Desember 2026)
 Dukungan **Marmalade SDK**, dari pengalaman melokalisasi THE GAME OF LIFE - The Official 2016 Edition (SDK 8.3),
 dan **diagnosa penandatanganan Unreal**.

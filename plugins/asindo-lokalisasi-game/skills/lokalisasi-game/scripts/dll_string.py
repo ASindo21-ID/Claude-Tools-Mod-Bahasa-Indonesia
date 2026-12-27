@@ -10,9 +10,11 @@ Perintah:
           {"NamaKelas": {"teks lama": "teks baru", ...},
            "__donor__": ["string debug panjang yang tidak pernah tampil", ...]}
         - Hanya ldstr di kelas yang disebut (termasuk nested class-nya) yang diubah.
-        - Kalau literal lama hanya dipakai kelas itu dan teks baru muat -> ditimpa di tempat.
-        - Kalau tidak muat / dipakai kelas lain -> teks baru ditulis ke entri "donor"
-          (string log/debug yang tidak tampil ke pemain) lalu ldstr kelas sasaran diarahkan ke sana.
+        - Kalau teks baru muat dan semua kelas pemakai literal itu meminta terjemahan yang sama
+          (atau literal hanya dipakai satu kelas) -> ditimpa di tempat, sekali untuk semua kelas.
+        - Kalau tidak muat / ada kelas lain yang memakainya tanpa diterjemahkan -> teks baru ditulis
+          ke entri "donor" (string log/debug yang tidak tampil ke pemain) lalu ldstr kelas sasaran
+          diarahkan ke sana. Teks baru yang sama memakai satu donor bersama.
         Ukuran file TIDAK berubah; tidak ada kode yang ditambah atau dijalankan.
 
 Catatan: tidak berlaku untuk game IL2CPP (GameAssembly.dll), dan DLL ber-tanda tangan (strong name)
@@ -182,31 +184,51 @@ def cmd_patch(src, peta, dst):
     donors = sorted({rel for s in donors_s for rel in by_s.get(s, [])}, key=lambda r: -d.heap[r][1])
     used_d = set()
     checks = []  # (posisi token ldstr, teks yang harus terbaca)
-    rep = {'di_tempat': 0, 'donor': 0, 'tidak_ketemu': []}
+    rep = {'di_tempat': 0, 'donor': 0, 'donor_dipakai_ulang': 0, 'tidak_ketemu': []}
+    # Literal yang dipakai beberapa kelas boleh ditimpa di tempat kalau SEMUA kelas pemakainya
+    # meminta terjemahan yang sama. Donor juga dipakai bersama untuk teks baru yang sama.
+    mau = {}
     for cls, mm in M.items():
         if not isinstance(mm, dict):
             die(f'format peta salah untuk {cls}')
         for old, new in mm.items():
+            mau[(cls, old)] = new
+    sudah = {}      # rel asli -> teks baru yang sudah ditulis di tempat
+    donor_teks = {}  # teks baru -> rel donor
+    for cls, mm in M.items():
+        for old, new in mm.items():
             targets = [(pos, rel) for c, meth, pos, rel in d.uses if c == cls and d.heap[rel][0] == old]
             if not targets:
-                rep['tidak_ketemu'].append((cls, old))
+                # mungkin sudah ditimpa di tempat oleh kelas lain yang memakai literal yang sama
+                targets = [(pos, rel) for c, meth, pos, rel in d.uses if c == cls and sudah.get(rel) == new]
+                if not targets:
+                    rep['tidak_ketemu'].append((cls, old))
+                    continue
+                checks += [(pos, new) for pos, _ in targets]
                 continue
             checks += [(pos, new) for pos, _ in targets]
             for rel in sorted({r for _, r in targets}):
-                if use[rel] == {cls} and d.need(new) <= d.heap[rel][1]:
+                sepakat = all(mau.get((c, old)) == new for c in use[rel])
+                if sepakat and d.need(new) <= d.heap[rel][1]:
                     d.write_entry(rel, new)
+                    sudah[rel] = new
                     rep['di_tempat'] += 1
                     continue
-                cand = [r for r in donors if r not in used_d and d.heap[r][1] >= d.need(new)]
-                if not cand:
-                    die(f'donor habis/tidak muat untuk {old!r} -> {new!r}. Tambah string debug panjang di "__donor__".')
-                r = min(cand, key=lambda x: d.heap[x][1])
-                used_d.add(r)
-                d.write_entry(r, new)
+                r = donor_teks.get(new)
+                if r is None:
+                    cand = [x for x in donors if x not in used_d and d.heap[x][1] >= d.need(new)]
+                    if not cand:
+                        die(f'donor habis/tidak muat untuk {old!r} -> {new!r}. Tambah string debug panjang di "__donor__".')
+                    r = min(cand, key=lambda x: d.heap[x][1])
+                    used_d.add(r)
+                    d.write_entry(r, new)
+                    donor_teks[new] = r
+                    rep['donor'] += 1
+                else:
+                    rep['donor_dipakai_ulang'] += 1
                 for pos, r2 in targets:
                     if r2 == rel:
                         d.data[pos:pos + 4] = (0x70000000 | r).to_bytes(4, 'little')
-                rep['donor'] += 1
     tmp = str(dst) + '.belum_dicek'
     atomic_write(tmp, bytes(d.data))
     # verifikasi: baca ulang file hasil, setiap ldstr sasaran harus menunjuk teks baru

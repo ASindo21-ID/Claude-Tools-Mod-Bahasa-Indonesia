@@ -26,7 +26,10 @@ Dikembangkan dari pengalaman **ASindo** melokalisasi game Unity (Capsule Hotel, 
 | `cek_game.py` | Kenali engine dan letak teks |
 | `unity_lokalisasi.py` | Tabel Unity Localization (Addressables): dump, build, dan perbaikan CRC katalog |
 | `unity_teks.py` | TextAsset (tabel JSON/CSV/XML) |
+| `unity_i2.py` | Tabel bahasa I2 Localization (`I2Languages`) tanpa typetree: cari, dump, build (terverifikasi), uji round-trip |
 | `unity_string_mb.py` | Teks statis di scene/prefab (TextMeshPro, dll.) |
+| `zfb_res.py` | Arsip halaman web tertanam ZFBrowser (`Resources/browser_assets`): list, ekstrak, bangun (terverifikasi), uji round-trip |
+| `html_teks.py` | Teks di halaman HTML (misalnya hasil `zfb_res.py ekstrak`): dump per kalimat, apply terjemahan tanpa mengubah tag/skrip (terverifikasi), uji round-trip |
 | `dll_string.py` | String hardcode di `Assembly-CSharp.dll` (Mono) |
 | `tekstur.py` | Daftar/ambil/encode ulang tekstur (DXT1/DXT5/BC7/RGBA/RGB) dan pustaka edit gambar (hapus tulisan, tulis teks, rambu, dokumen, cap) |
 | `pratinjau_grid.py` | Pratinjau gambar dengan grid koordinat |
