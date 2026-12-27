@@ -14,10 +14,21 @@ Perintah:
         Hasil: .utoc baru + .ucas baru di FOLDER_KELUARAN. Data pengganti ditambahkan di akhir .ucas
         sebagai blok tanpa kompresi; offset, tabel blok, dan hash chunk diperbarui. Data lain tidak berubah.
         Hasil diverifikasi otomatis (semua chunk pengganti dibaca ulang, chunk lain dicek identik).
+        Tambahkan --signed-eksperimen untuk mengedit container yang ditandatangani (signed); lihat di bawah.
 
-File game asli tidak diubah. Container terenkripsi atau ditandatangani (signed) ditolak.
+File game asli tidak diubah. Container TERENKRIPSI ditolak (butuh AES key; tidak didukung).
+
+Container DITANDATANGANI (signed): secara default ditolak. Dua tanda tangan RSA di dalam .utoc
+(TocSignature, BlockSignature) ditandatangani PRIVATE KEY developer dan tidak bisa dibuat ulang;
+skill ini tidak menambal exe, tidak mengganti public key, dan tidak mencari key. Pada game yang
+BENAR-BENAR menegakkan signing, hasil editan apa pun akan ditolak -- itu memang tidak bisa dilewati.
+Jalankan dulu  unreal_sig.py cek <folder game>  untuk tahu kondisinya. Kalau yakin game TIDAK
+menegakkan signing, flag --signed-eksperimen mengizinkan edit in-place: tabel hash SHA1 per-blok di
+.utoc dihitung ulang supaya cocok dengan .ucas hasil, sedangkan dua tanda tangan RSA dipertahankan
+apa adanya. Hanya termuat di game non-enforced; WAJIB diuji di game. Belum teruji pada game signed.
 Kompresi Oodle butuh paket opsional pyooz (requirements-unreal.txt).
 """
+import hashlib
 import os
 import random
 import struct
@@ -80,10 +91,15 @@ def cmd_cari(utoc, teks, kata):
     print(f'-- {hit} temuan')
 
 
-def cmd_patch(utoc, folder_ganti, folder_out):
+def cmd_patch(utoc, folder_ganti, folder_out, signed_ok=False):
     t = open_toc(utoc)
-    if t.signed:
-        die('container ini ditandatangani (signed). Mengubahnya akan ditolak game. Dibatalkan.')
+    if t.signed and not signed_ok:
+        die('container ini ditandatangani (signed). Pada game yang MENEGAKKAN signing, hasil editan '
+            'akan ditolak dan itu TIDAK bisa dilewati tanpa private key developer (skill ini tidak '
+            'menambal exe / mengganti key). Jalankan dulu:  python3 -I unreal_sig.py cek <folder game>. '
+            'Kalau yakin game TIDAK menegakkan signing, ulangi dengan flag  --signed-eksperimen.')
+    if t.signed and t.sig is None:
+        die('flag signed terpasang tapi blok tanda tangan tidak terbaca. Dibatalkan.')
     if not t.files:
         die('container ini tidak punya indeks direktori (nama file). Tidak bisa dipatch per path.')
     if t.meta_size not in (24, 33):
@@ -122,6 +138,7 @@ def cmd_patch(utoc, folder_ganti, folder_out):
     ol = list(t.ol)
     metas = bytearray(t.b[t.dir_end:])
     base = last * t.psize if t.pcount > 1 else 0
+    newsha = []  # SHA1 tiap blok BARU (untuk tabel tanda tangan per-blok bila signed)
     with open(dst_ucas, 'r+b') as f:
         f.seek(0, 2)
         for idx, (rel, data) in sorted(ganti.items()):
@@ -139,6 +156,7 @@ def cmd_patch(utoc, folder_ganti, folder_out):
                     f.write(b'\0' * ((-pos) % 16))
                     pos += (-pos) % 16
                 blocks.append((base + pos, len(piece), len(piece), 0))
+                newsha.append(hashlib.sha1(piece).digest())
                 f.write(piece)
                 pos += len(piece)
             mo = t.meta_size * idx
@@ -163,7 +181,19 @@ def cmd_patch(utoc, folder_ganti, folder_out):
     o += b[p:t.blocks_off]  # seed perfect hash + chunk tanpa perfect hash
     for co, cs, us, mth in blocks:
         o += co.to_bytes(5, 'little') + cs.to_bytes(3, 'little') + us.to_bytes(3, 'little') + bytes([mth])
-    o += b[t.blocks_off + 12 * cbc:t.dir_end]  # nama metode + indeks direktori
+    if t.signed:
+        s = t.sig
+        o += b[t.blocks_off + 12 * cbc:s['off']]              # nama metode kompresi
+        new_tbl = b[s['chunk_sigs']:s['chunk_sigs'] + 20 * cbc] + b''.join(newsha)
+        if len(new_tbl) != 20 * len(blocks):
+            die('jumlah hash per-blok tidak cocok saat menyusun ulang tanda tangan')
+        o += struct.pack('<i', s['hashsize'])
+        o += b[s['toc_sig']:s['toc_sig'] + s['hashsize']]     # TocSignature RSA (dipertahankan apa adanya)
+        o += b[s['block_sig']:s['block_sig'] + s['hashsize']]  # BlockSignature RSA (dipertahankan apa adanya)
+        o += new_tbl                                           # ChunkBlockSignatures (SHA1 per-blok, dihitung ulang)
+        o += b[t.dir_off:t.dir_end]                            # indeks direktori
+    else:
+        o += b[t.blocks_off + 12 * cbc:t.dir_end]  # nama metode + indeks direktori
     o += metas
     atomic_write(dst_utoc, bytes(o))
 
@@ -197,10 +227,21 @@ def cmd_patch(utoc, folder_ganti, folder_out):
     print(f'VERIFIKASI OK: {len(ganti)} chunk diganti, chunk lain tidak berubah (40 sampel dibaca ulang identik).')
     print(f'Hasil: {dst_utoc}\n       {dst_ucas}')
     print('Pemain menimpa KEDUA file ini sekaligus. Ukuran .ucas besar karena berisi seluruh data container.')
+    if t.signed:
+        print('\n[SIGNED - EKSPERIMEN] Tabel hash SHA1 per-blok sudah dihitung ulang, tetapi dua tanda')
+        print('tangan RSA (TocSignature, BlockSignature) DIPERTAHANKAN dari aslinya karena butuh private')
+        print('key developer. Ini hanya termuat pada game yang TIDAK menegakkan signing. WAJIB diuji di')
+        print('game; kalau ditolak, berarti signing ditegakkan dan memang tidak bisa dilewati.')
+        sib = os.path.splitext(dst_ucas)[0] + '.sig'
+        if os.path.exists(sib) or os.path.exists(os.path.splitext(src_ucas)[0] + '.sig'):
+            print('Ada .sig di samping .ucas: samakan tabelnya dengan  unreal_sig.py tabel  bila perlu.')
 
 
 def main():
-    a, kata = UU.parse_cari(sys.argv[1:])
+    argv = sys.argv[1:]
+    signed_ok = '--signed-eksperimen' in argv
+    argv = [x for x in argv if x != '--signed-eksperimen']
+    a, kata = UU.parse_cari(argv)
     try:
         if len(a) == 2 and a[0] == 'list':
             cmd_list(a[1], kata)
@@ -209,7 +250,7 @@ def main():
         elif len(a) == 3 and a[0] == 'cari':
             cmd_cari(a[1], a[2], kata)
         elif len(a) == 4 and a[0] == 'patch':
-            cmd_patch(a[1], a[2], a[3])
+            cmd_patch(a[1], a[2], a[3], signed_ok=signed_ok)
         else:
             die(__doc__)
     except UU.UnrealError as e:

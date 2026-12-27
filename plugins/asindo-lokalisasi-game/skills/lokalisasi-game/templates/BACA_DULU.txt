@@ -14,6 +14,8 @@ CARA PASANG
    Replace / Timpa.
    (Unreal: copy folder "<Proyek>" dari zip; isinya Content\Paks\*.utoc dan
    *.ucas. Kedua file WAJIB ditimpa bersamaan.)
+   (Marmalade: copy file "<Game>.dz" dari zip ke folder game, timpa yang
+   lama.)
    File yang ditimpa (sebaiknya backup dulu):
      <daftar file>
 3. Jalankan game, buka Pengaturan > Bahasa, pilih "Indonesia (ASindo)".

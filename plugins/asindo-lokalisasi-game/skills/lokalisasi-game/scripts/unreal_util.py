@@ -303,9 +303,20 @@ class Toc:
         self.methods = [None] + [b[p + cml * i:p + cml * (i + 1)].split(b'\0')[0].decode('ascii', 'replace')
                                  for i in range(cmc)]
         p += cml * cmc
-        if self.flags & 4:  # ditandatangani
+        self.sig = None
+        if self.flags & 4:  # ditandatangani (signed)
+            # int32 HashSize; TocSignature[HashSize]; BlockSignature[HashSize];
+            # ChunkBlockSignatures[cbc] (SHA1 20 byte per blok kompresi). Dua yang pertama
+            # adalah tanda tangan RSA (butuh private key developer, tidak bisa dibuat ulang).
             hsz, = struct.unpack_from('<i', b, p)
-            p += 4 + hsz * 2 + 20 * cbc
+            if not 0 <= hsz <= 4096:
+                raise UnrealError('ukuran tanda tangan utoc tidak wajar')
+            toc_sig = p + 4
+            block_sig = toc_sig + hsz
+            chunk_sigs = block_sig + hsz
+            self.sig = dict(off=p, hashsize=hsz, toc_sig=toc_sig, block_sig=block_sig,
+                            chunk_sigs=chunk_sigs, n=cbc)
+            p = chunk_sigs + 20 * cbc
         self.dir_off = p
         self.files = {}
         if self.flags & 8:

@@ -8,6 +8,8 @@ Status per jalur (sampaikan ke pengguna dengan jujur):
 | `.locres` (dump/build) | Round-trip identik pada 49 file UE 5.8, belum teruji di game karena `.pak` belum bisa ditulis |
 | `.pak` lama (v3-v9) dan paket UE4 | Belum diuji pada game asli |
 | Container beberapa partisi (`_s1.ucas`) | Belum diuji |
+| Diagnosa `.sig` (`unreal_sig.py info/cek`) + samakan tabel hash chunk (`tabel`) | Parser & round-trip teruji pada sampel; efek di game tergantung apakah signing ditegakkan |
+| Edit in-place container **signed** (`patch --signed-eksperimen`) | Struktur & round-trip teruji; **belum diuji pada game signed asli** |
 
 Versi UE5 lain bisa punya header paket yang sedikit berbeda. Kalau skrip menolak, jangan dipaksa: periksa strukturnya dulu.
 
@@ -24,9 +26,34 @@ Perhatikan hal berikut:
   - Ada `.utoc` + `.ucas`: **IoStore (UE5)**. Aset `.uasset` ada di container ini, sedangkan `.pak` hanya berisi `.locres`, font (`.ufont`), film, dan `.ini`.
   - Hanya ada `.pak`: semua ada di pak. Ini umum di UE4.
 - **Enkripsi**: kalau indeks/container terenkripsi, **berhenti**. Alat ini tidak mendukung AES key, dan skill ini tidak membantu mencari key. Jelaskan ke pengguna.
-- **Signed / `.sig`**: file yang diubah kemungkinan ditolak game. `unreal_iostore.py patch` menolak container signed.
+- **Signed / `.sig`**: lihat bagian 1b. Jalankan `unreal_sig.py cek` untuk pohon keputusannya.
 - **Kompresi Oodle**: butuh `pyooz`.
 - **Versi game**: catat untuk BACA DULU. Mod IoStore hanya cocok untuk versi yang sama persis.
+
+## 1b. Penandatanganan (`.sig`) dan container signed (makin umum di UE5)
+
+Banyak game UE5, termasuk yang offline, kini menandatangani isinya. Dua bentuknya:
+- **File `.sig` di samping `.pak`** (FPakSignatureFile): berisi tabel hash tiap chunk 64 KB dari pak, plus satu **tanda tangan master RSA** atas tabel itu.
+- **Flag `signed` di dalam `.utoc`** (IoStore): berisi dua tanda tangan RSA (TocSignature, BlockSignature) plus tabel SHA1 per blok kompresi.
+
+Yang penting dipahami (dan disampaikan ke pengguna dengan jujur):
+- Tabel hash chunk/blok **bisa dihitung ulang** dari file tanpa kunci apa pun.
+- Tanda tangan master **RSA** ditandatangani dengan **private key developer**. Verifikasi di game memakai **public key yang ditanam di exe**. Tanpa private key itu, **tidak ada** cara membuat tanda tangan yang valid.
+- Karena itu, **kalau game benar-benar menegakkan signing, konten yang diubah pasti ditolak, dan itu tidak bisa dilewati** selain dengan menambal exe atau mengganti public key — keduanya **membobol proteksi** dan **dilarang** (lihat SKILL.md aturan 8). Skill ini **tidak** melakukannya, dan **tidak** mencari/menebak private key atau AES key.
+- Namun, **banyak game offline hanya menghasilkan `.sig` saat cook tetapi tidak menolaknya di runtime**. Untuk game seperti ini, edit in-place tetap termuat.
+
+Alur:
+```
+python3 -I scripts/unreal_sig.py cek  FOLDER_GAME          # pohon keputusan: ditegakkan atau tidak?
+python3 -I scripts/unreal_sig.py info Game-Windows.pak.sig # rincian satu .sig + cek cocok/basi
+```
+**Cara memastikan apakah signing ditegakkan** (tidak bisa ditebak dari file saja): buat satu mod kecil, pasang, jalankan game sekali.
+- **Termuat normal** → tidak ditegakkan. Lanjutkan edit in-place:
+  - IoStore: `unreal_iostore.py patch ... --signed-eksperimen` (tabel SHA1 per-blok dihitung ulang; dua tanda tangan RSA dipertahankan apa adanya).
+  - `.pak` dengan `.sig`: setelah file pak hasil dibuat, samakan tabel `.sig`-nya: `unreal_sig.py tabel LAMA.sig HASIL.pak BARU.sig --saya-paham-batasnya`.
+- **Ditolak** (crash / pesan signature) → ditegakkan. Hentikan jalur ini. Opsi sah: minta dukungan bahasa resmi ke pembuat game, atau terjemahkan hanya bagian yang tidak ditandatangani.
+
+Catatan soal `_P.pak` yang tidak dibaca: di UE5 banyak game memuat konten dari IoStore/`global.utoc` dan **mengabaikan pak patch lepasan**, atau mematikan mekanisme patch. Solusi lokalisasi yang andal adalah **mengedit langsung di container asli** (jalur di bagian 4), bukan menaruh `_P.pak`. Kalau game memang membaca container patch (`_P.utoc/_P.ucas`), itu bisa jadi alternatif, tetapi jalur in-place di bawah sudah cukup dan sudah teruji.
 
 ## 2. Cari di mana teksnya
 
@@ -90,6 +117,7 @@ Langkah:
 python3 -I scripts/unreal_iostore.py patch Game-Windows.utoc kerja/ganti kerja/mod
 ```
 Skrip ini menambahkan data baru di ujung salinan `.ucas`, lalu memperbarui offset, tabel blok, dan hash BLAKE3 chunk. Hasilnya diverifikasi otomatis. Data lain tetap identik.
+Kalau container **signed**, `patch` berhenti dan menyuruh cek dulu (bagian 1b). Untuk game yang sudah dipastikan tidak menegakkan signing, tambahkan `--signed-eksperimen`: tabel SHA1 per-blok dihitung ulang, dua tanda tangan RSA dipertahankan, dan ada peringatan bahwa hasil wajib diuji di game.
 
 Hasilnya `.utoc` + `.ucas` utuh, yang ditimpa pemain bersamaan. Ukurannya sebesar `.ucas` asli. `buat_paket.py` tidak bisa memecah satu file, jadi kalau `.ucas` sendirian melebihi batas (400 MiB), kirim sebagai patch kecil dengan `patch_rentang.py` (lihat di bawah). Container dengan beberapa partisi (`_s1.ucas`, ...) secara teori didukung tetapi belum diuji: hanya partisi terakhir yang berubah, dan itu saja yang perlu dikirim bersama `.utoc`.
 

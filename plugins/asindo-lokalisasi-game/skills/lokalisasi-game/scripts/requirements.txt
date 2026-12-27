@@ -7,3 +7,4 @@ etcpak>=0.9.8
 dnfile>=0.15
 py7zr>=0.20.2
 multivolumefile>=0.2.3
+fonttools>=4.40

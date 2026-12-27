@@ -2,7 +2,7 @@
 
 Plugin Claude untuk membuat **mod Bahasa Indonesia** untuk game PC. Isinya satu skill
 (`lokalisasi-game`) beserta alat Python untuk:
-- membongkar file game Unity dan Unreal Engine 5 (Unreal Engine 4 masih eksperimental)
+- membongkar file game Unity, Unreal Engine 5, dan Marmalade SDK (Unreal Engine 4 masih eksperimental)
 - menerjemahkan semua teks dengan gaya bahasa ASindo
 - mengganti tulisan di tekstur
 - memverifikasi hasilnya

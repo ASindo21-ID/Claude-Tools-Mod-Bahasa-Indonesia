@@ -2,7 +2,7 @@
 
 Plugin dan skill untuk **Claude** yang membantu membuat **mod Bahasa Indonesia** untuk game PC. Mulai dari membongkar file game, menerjemahkan semua teks dengan gaya bahasa yang enak dibaca, mengganti tulisan di gambar (rambu, dokumen, surat, poster), sampai membuat paket mod siap pasang.
 
-Dikembangkan dari pengalaman **ASindo** melokalisasi game Unity (Capsule Hotel, No One to See: Pinebark Camp) dan Unreal Engine 5 (Drunken Goddess Reflux).
+Dikembangkan dari pengalaman **ASindo** melokalisasi game Unity (Capsule Hotel, No One to See: Pinebark Camp), Unreal Engine 5 (Drunken Goddess Reflux), dan Marmalade SDK (THE GAME OF LIFE - The Official 2016 Edition).
 
 | Engine | Status |
 |---|---|
@@ -10,6 +10,7 @@ Dikembangkan dari pengalaman **ASindo** melokalisasi game Unity (Capsule Hotel, 
 | Unity (IL2CPP) | Tabel & tekstur didukung, string hardcode belum |
 | Unreal Engine 5 (IoStore .utoc/.ucas) | Didukung sejak v1.1: teks di paket, tekstur, patch container. **Teruji di game** pada satu game: Drunken Goddess Reflux (UE 5.8) |
 | Unreal .pak / .locres, dan Unreal Engine 4 | **Eksperimental**: baca .pak, dump/build .locres. Menulis .pak belum didukung, belum teruji di game |
+| Marmalade SDK (arsip .dz) | Didukung sejak v1.2: tabel bahasa .mofloloca, teks di layout .mogui, tekstur/sprite di .group.bin, bangun ulang .dz. Hasil **terverifikasi di tingkat berkas** pada satu game (The Game of Life 2016), **belum teruji di game**. Teks di binary .s86 tidak bisa diubah (dikunci checksum loader) |
 | Engine lain | Panduan saja (lihat `references/engine-lain.md`) |
 
 > Proyek komunitas. **Bukan** produk resmi Anthropic.
@@ -30,12 +31,17 @@ Dikembangkan dari pengalaman **ASindo** melokalisasi game Unity (Capsule Hotel, 
 | `tekstur.py` | Daftar/ambil/encode ulang tekstur (DXT1/DXT5/BC7/RGBA/RGB) dan pustaka edit gambar (hapus tulisan, tulis teks, rambu, dokumen, cap) |
 | `pratinjau_grid.py` | Pratinjau gambar dengan grid koordinat |
 | `cek_karakter.py` | Cek karakter terjemahan yang tidak ada di font game |
+| `cek_font.py` | Cek glyph langsung di berkas font TTF/OTF game (lebih pasti bila font disimpan utuh) |
 | `buat_paket.py` | ZIP + BACA DULU.txt, dipecah otomatis per 400 MiB |
 | `patch_rentang.py` | Patch kecil (hanya byte yang berubah / ekor tambahan) + pemasang dengan backup & cek versi |
 | `unreal_pak.py` | Unreal .pak (v3-v12, tanpa enkripsi): daftar, ambil, cari teks |
 | `unreal_iostore.py` | Unreal 5 IoStore .utoc/.ucas: daftar, ambil, cari teks, **patch** (ganti paket + hash, terverifikasi) |
 | `unreal_locres.py` | File .locres (tabel terjemahan standar UE): dump JSON & build ulang |
 | `unreal_tekstur.py` | Tekstur Unreal: daftar, ambil PNG, encode ulang (BC7/DXT/RGBA) |
+| `unreal_sig.py` | Diagnosa penandatanganan Unreal (.sig / container signed): apakah mod akan termuat. Tidak membobol tanda tangan |
+| `marmalade_dz.py` | Arsip .dz Marmalade SDK: daftar, ekstrak, bangun ulang (terverifikasi), uji format |
+| `marmalade_teks.py` | Tabel bahasa .mofloloca dan teks hardcode di layout .mogui: dump, build, cek panjang |
+| `marmalade_grup.py` | Tekstur, sprite, dan font di .group.bin: daftar, ambil PNG, pasang kembali |
 
 ## Cara pasang
 
@@ -84,7 +90,7 @@ Detail: [SECURITY.md](SECURITY.md).
 
 ## Hukum & etika
 - Gunakan hanya untuk game yang Anda **beli secara sah**.
-- **Jangan unggah file game** (asli maupun hasil mod, termasuk .pak/.utoc/.ucas) ke repo ini atau ke situs publik. Untuk berbagi, pakai patch kecil (`patch_rentang.py`) yang hanya berisi perubahan.
+- **Jangan unggah file game** (asli maupun hasil mod, termasuk .pak/.utoc/.ucas/.dz) ke repo ini atau ke situs publik. Untuk berbagi, pakai patch kecil (`patch_rentang.py`) yang hanya berisi perubahan.
 - Game, aset, dan font bawaan game adalah milik developernya. Lisensi MIT repo ini hanya untuk **alat dan dokumentasi** di sini.
 - Hormati developer: kalau mereka melarang mod, jangan disebarkan. Banyak developer indie justru senang kalau dihubungi.
 
@@ -95,7 +101,7 @@ plugins/asindo-lokalisasi-game/
   .claude-plugin/plugin.json               manifest plugin
   skills/lokalisasi-game/
     SKILL.md                               instruksi utama untuk Claude
-    references/                            gaya bahasa, Unity, Unreal, tekstur, distribusi, engine lain
+    references/                            gaya bahasa, Unity, Unreal, Marmalade, tekstur, distribusi, engine lain
     scripts/                               alat Python
     templates/                             BACA DULU, contoh peta DLL, contoh job tekstur, contoh tabel Unreal
 ```

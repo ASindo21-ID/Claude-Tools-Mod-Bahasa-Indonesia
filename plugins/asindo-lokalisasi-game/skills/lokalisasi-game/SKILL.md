@@ -1,6 +1,6 @@
 ---
 name: lokalisasi-game
-description: Lokalisasi (mod bahasa) game PC ke Bahasa Indonesia gaya ASindo. Mulai dari membongkar file game (Unity dan Unreal Engine 5; Unreal Engine 4 secara eksperimental), menerjemahkan semua teks, mengganti tulisan di tekstur, sampai membuat paket mod siap pasang. Pakai saat pengguna ingin menerjemahkan game, membuat mod/patch bahasa Indonesia, atau mengirim file game untuk dilokalisasi.
+description: Lokalisasi (mod bahasa) game PC ke Bahasa Indonesia gaya ASindo. Mulai dari membongkar file game (Unity, Unreal Engine 5, dan Marmalade SDK; Unreal Engine 4 secara eksperimental), menerjemahkan semua teks, mengganti tulisan di tekstur, sampai membuat paket mod siap pasang. Pakai saat pengguna ingin menerjemahkan game, membuat mod/patch bahasa Indonesia, atau mengirim file game untuk dilokalisasi.
 ---
 
 # Lokalisasi Game ke Bahasa Indonesia (gaya ASindo)
@@ -16,8 +16,9 @@ Dokumen rujukan (baca sesuai kebutuhan):
 - `references/unity.md`: semua letak teks di game Unity dan cara mengubahnya.
 - `references/tekstur.md`: resep mengganti tulisan di gambar (rambu, kertas, papan transparan, cap, tulisan tangan).
 - `references/distribusi.md`: paket ZIP, patch kecil, isi BACA DULU, dan batas ukuran.
-- `references/unreal.md`: Unreal Engine 4/5. Isinya .pak, IoStore (.utoc/.ucas), .locres, tabel teks di paket Zen, tekstur, dan patch container. IoStore UE5 sudah teruji di game (satu game, UE 5.8); .pak/.locres dan UE4 masih eksperimental.
-- `references/engine-lain.md`: catatan untuk Ren'Py, RPG Maker, Godot, dan GameMaker.
+- `references/unreal.md`: Unreal Engine 4/5. Isinya .pak, IoStore (.utoc/.ucas), .locres, tabel teks di paket Zen, tekstur, patch container, dan **penandatanganan (`.sig` / container signed) di bagian 1b**. IoStore UE5 sudah teruji di game (satu game, UE 5.8); .pak/.locres dan UE4 masih eksperimental.
+- `references/marmalade.md`: Marmalade SDK (s3e). Isinya arsip `.dz`, tabel bahasa `.mofloloca`, teks hardcode di layout `.mogui`, tekstur/sprite/font di `.group.bin`, dan kunci checksum loader pada `.s86`. Teruji secara berkas di satu game.
+- `references/engine-lain.md`: catatan untuk Ren'Py, RPG Maker, Godot, dan GameMaker, serta langkah untuk engine yang belum dikenal.
 
 ---
 
@@ -30,7 +31,7 @@ Dokumen rujukan (baca sesuai kebutuhan):
 5. **Jangan mengunduh game, crack, atau aset dari internet.** Bekerja hanya dengan file yang diberikan pengguna. Ingatkan bahwa mod dibuat untuk game yang dibeli secara sah.
 6. **Jangan membagikan file game ke publik** (misalnya ke repo, artifact publik, atau tautan). Hasil mod hanya diserahkan ke pengguna. Untuk dibagikan ke pemain lain, sarankan patch kecil (`scripts/patch_rentang.py`), bukan file game utuh.
 7. **Font berlisensi.** Font yang diambil dari game hanya dipakai lokal untuk game itu dan tidak ikut dibagikan terpisah. Untuk font tambahan, pakai font berlisensi terbuka (OFL/Apache), misalnya dari Google Fonts yang tersedia di sistem.
-8. **Bukan malware.** Jangan membuat patch yang mematikan DRM, anti-cheat, atau pembelian. Jangan menyisipkan kode, tautan, atau iklan ke dalam game. Lokalisasi hanya mengganti teks dan gambar.
+8. **Bukan malware, bukan pembobol proteksi.** Jangan membuat patch yang mematikan DRM, anti-cheat, atau pembelian. Jangan menyisipkan kode, tautan, atau iklan ke dalam game. Lokalisasi hanya mengganti teks dan gambar. Khusus penandatanganan pak/IoStore (`.sig` / container signed): **jangan** menambal `.exe`/`.dll` untuk mematikan pemeriksaan tanda tangan, **jangan** mengganti public key yang ditanam di game, dan **jangan** mencari/menebak/membuat private key atau AES key. Kalau sebuah game benar-benar menegakkan signing, konten yang diubah memang tidak bisa dimuat tanpa kunci developer — sampaikan apa adanya, jangan dilewati. Alat `unreal_sig.py` hanya mendiagnosa dan menyamakan tabel hash (tanpa kunci), untuk game yang tidak menegakkan signing.
 9. **Watermark seminimal mungkin.** Hanya di kredit dan/atau nama pilihan bahasa (contoh: `Indonesia (ASindo)`), tidak pernah di tengah layar permainan.
 10. **Hapus file sementara sesuai janji pengguna.** Kalau pengguna minta file game dihapus setelah waktu tertentu, hapus salinan game dan arsipnya. Alat, font kerja, dan hasil terjemahan tetap disimpan.
 
@@ -49,7 +50,8 @@ Cek sisa ruang disk sebelum mengekstrak game besar. Jangan memaksa ekstrak arsip
 ```
 python3 -I scripts/cek_game.py kerja/asli/<folder game>
 ```
-Untuk Unity, lanjut ke `references/unity.md`. Untuk Unreal, lanjut ke `references/unreal.md` dan sampaikan statusnya: jalur IoStore UE5 sudah teruji di satu game (UE 5.8), sedangkan .pak/.locres dan UE4 masih eksperimental. Untuk engine lain, baca `references/engine-lain.md` dan beri tahu pengguna kalau alat di sini belum mendukung engine tersebut. Jangan menebak-nebak. Pak/container yang **terenkripsi** tidak didukung. Jangan mencari atau menebak AES key.
+Untuk Unity, lanjut ke `references/unity.md`. Untuk Unreal, lanjut ke `references/unreal.md` dan sampaikan statusnya: jalur IoStore UE5 sudah teruji di satu game (UE 5.8), sedangkan .pak/.locres dan UE4 masih eksperimental. Untuk Marmalade SDK (ada `.dz` + `.s86`), lanjut ke `references/marmalade.md`. Untuk engine lain, baca `references/engine-lain.md` dan beri tahu pengguna kalau alat di sini belum mendukung engine tersebut. Jangan menebak-nebak. Pak/container yang **terenkripsi** tidak didukung. Jangan mencari atau menebak AES key.
+Kalau game Unreal punya `.sig` atau container `signed` (makin umum di UE5, termasuk game offline), jalankan `python3 -I scripts/unreal_sig.py cek "<folder game>"` dan ikuti pohon keputusannya (bagian 1b `references/unreal.md`). Signing yang **ditegakkan** tidak bisa dilewati tanpa private key developer; ini bukan untuk dibobol.
 
 ### Langkah 2: Inventaris SEMUA teks (jangan ada yang terlewat)
 Kumpulkan semua sumber teks sebelum menerjemahkan apa pun:
@@ -59,6 +61,7 @@ Kumpulkan semua sumber teks sebelum menerjemahkan apa pun:
 - Tulisan di tekstur: `tekstur.py list --cari sign,poster,paper,label,note,doc,menu,text,logo`, lalu lihat gambarnya.
 - Subtitle video, kredit, dan nama bab.
 - Unreal: `.locres`, tabel teks di paket (`unreal_iostore.py cari "kalimat dari game"`), dan tekstur UI (`unreal_tekstur.py list`). Lihat `references/unreal.md`.
+- Marmalade: tabel `.mofloloca` (`marmalade_teks.py loca-dump`), teks hardcode dan ID yang hilang di `.mogui` (`marmalade_teks.py mogui-scan`), semua atlas di `.group.bin` (`marmalade_grup.py list/dump`), dan string di `.s86` (hanya untuk dilaporkan, tidak bisa diubah). Lihat `references/marmalade.md`.
 
 Cek apakah game **sudah punya terjemahan Indonesia resmi**. Kalau sudah ada, tanyakan ke pengguna: pakai versi resmi lalu dirapikan (direkomendasikan bila kualitasnya baik), atau diterjemahkan ulang.
 
@@ -70,7 +73,8 @@ Laporkan ringkas ke pengguna: berapa string yang ditemukan, berapa tekstur bertu
 - Simpan terjemahan di file kerja (JSON/py) yang urutannya sama dengan tabel asli supaya mudah diperiksa ulang.
 - Konsisten: nama tokoh, nama tempat, dan istilah game diambil dari satu glosarium.
 - Teks UI (tombol, menu) harus pendek supaya muat. Bandingkan panjangnya dengan teks asli.
-- Jalankan `scripts/cek_karakter.py` untuk memastikan tidak ada karakter yang tidak dimiliki font game.
+- Jalankan `scripts/cek_karakter.py` untuk memastikan tidak ada karakter yang tidak dimiliki font game. Kalau game menyimpan font TTF/OTF utuh, pakai `scripts/cek_font.py` (memeriksa glyph langsung di berkas font, jadi lebih pasti).
+- Kalau game punya terjemahan resmi bahasa lain, bandingkan panjangnya: terjemahan yang tidak lebih panjang dari bahasa resmi terpanjang akan muat sebaik bahasa resmi itu (`marmalade_teks.py loca-panjang`, atau cara serupa untuk engine lain).
 
 ### Langkah 4: Nama bahasa & kredit
 - Terjemahan **menggantikan bahasa Inggris**, karena slot bahasa itu pasti ada dan pasti dimuat. Label pilihannya diganti menjadi `Indonesia (ASindo)` (biasanya string di DLL atau tabel). Bendera, kalau ada, boleh diganti merah-putih.
@@ -97,6 +101,7 @@ Setiap tekstur dicek secara visual: buat pratinjau sebelum/sesudah dengan `prati
 
 ### Langkah 7: Verifikasi menyeluruh (sebelum menyerahkan)
 - Muat ulang setiap file hasil (UnityPy) dan pastikan jumlah objek sama dan teks/gambar terbaca.
+- Marmalade: `marmalade_dz.py bangun` harus berakhir dengan `VERIFIKASI OK`. Ekstrak arsip hasil dan `diff -rq` terhadap ekstraksi asli: yang berbeda harus persis file yang diganti. Dump ulang tekstur dari arsip hasil, lalu lihat.
 - Unreal: `unreal_iostore.py patch` harus berakhir dengan `VERIFIKASI OK`. Ambil ulang paket dari container hasil, lalu parse semua tabel. Round-trip parser tabel buatan sendiri harus identik byte per byte sebelum dipakai.
 - Pastikan byte di luar bagian yang diubah identik dengan aslinya. `patch_rentang.py buat` menunjukkan rentang perubahannya.
 - Cek PSNR tekstur (keluaran `tekstur.py build`; nilai < 28 berarti ada yang salah).
@@ -126,4 +131,9 @@ Kirim file hasilnya, lalu jelaskan singkat: apa saja yang diterjemahkan, cara pa
 - **Batas pengiriman pengguna** (jumlah file per pesan, ukuran): minta file dipecah (7z multi-part) dan tunggu sampai lengkap.
 - **Unreal IoStore:** hasil patch berupa `.utoc` + `.ucas` utuh (besar). Pemain wajib menimpa keduanya bersamaan. Untuk berbagi, `patch_rentang.py` hanya menyimpan ekor tambahan `.ucas` (contoh: 366 MB jadi 1,1 MB).
 - **Unreal .pak:** repo belum bisa menulis `.pak`. Kalau teks hanya ada di `.locres` di dalam pak, katakan terus terang ke pengguna (lihat `references/unreal.md`).
+- **Marmalade `.dz`:** hasilnya satu file `.dz` pengganti. Binary `.s86` dikunci checksum oleh loader, jadi teks hardcode di kode (notifikasi online) tidak bisa diterjemahkan. Jangan menambal loader. Sebutkan di BACA DULU.
+- **Ganti baris di tabel teks** bisa berupa LF sungguhan atau tulisan dua karakter `\n`, kadang keduanya di satu file. Cek byte aslinya (`repr`), jangan percaya tampilan hasil cetak.
+- **ID teks yang hilang dari tabel:** label yang menunjuk ID tak dikenal jatuh ke teks contoh di layout. Selalu cocokkan ID di layout dengan daftar ID tabel (`mogui-scan` menandainya `id-hilang`).
+- **Kalimat sambungan:** potongan seperti `"Player is receiving "` + angka + `" from player "` disambung kode. Jaga spasi ujung dan urutan potongan.
+- **Pemeriksaan integritas:** sebelum mengubah binary apa pun (DLL/EXE/.s86), cari kata `checksum`/`signature`/`locked` di loader dengan `strings`. Kalau ada kunci, binary itu tidak disentuh.
 - **Ukuran paket:** tekstur di `.resS` membuat file yang perlu dikirim besar. Kalau terlalu besar, tawarkan patch kecil, atau prioritaskan tekstur yang penting saja.
