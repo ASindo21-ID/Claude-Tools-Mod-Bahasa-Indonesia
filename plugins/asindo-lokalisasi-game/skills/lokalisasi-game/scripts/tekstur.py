@@ -11,6 +11,8 @@ Perintah CLI:
         - default: di tempat ke SALINAN file .resS (offset & ukuran sama, file .assets tidak diubah)
         - --inline: data gambar disimpan di dalam file .assets/.bundle (dipakai bila tekstur tidak di .resS)
         Setelah itu hasil di-decode ulang dan dibandingkan dengan PNG (PSNR).
+  Game yang semua datanya dikemas dalam satu data.unity3d juga didukung (tanpa --inline): <file> di nama PNG menjadi
+  "data.unity3d%<bagian>", dan gambarnya diganti di tempat di dalam data.unity3d.
 
 Pustaka (import tekstur as T) untuk skrip edit per game:
   A = T.load(png)                 -> array float32 RGBA
@@ -32,6 +34,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import Bahaya, check_rel, copy_file, die, out_dir, run  # noqa: E402
+import data_unity3d as D3  # noqa: E402
 import unity_util as U  # noqa: E402
 
 FONTS = {}
@@ -385,8 +388,30 @@ def encode_mips(im, fmt, mips):
 def data_files(data_dir):
     d = Path(data_dir)
     fs = list(d.glob('level*')) + list(d.glob('sharedassets*.assets')) + list(d.glob('resources.assets'))
+    if not fs and (d / 'data.unity3d').is_file():                # semua data dikemas dalam satu file
+        fs = [d / 'data.unity3d']
     fs += list((d / 'StreamingAssets').rglob('*.bundle')) if (d / 'StreamingAssets').exists() else []
+    if not fs:
+        die(f'{d}: tidak ada file data Unity di sini. Arahkan ke folder <Game>_Data.')
     return sorted(f for f in fs if f.is_file() and f.suffix not in ('.resS', '.resource'))
+
+
+def bagian(env, f, rel):
+    """(alamat, SerializedFile) tiap bagian satu file. Alamat = path file relatif; untuk data.unity3d ditambah nama bagiannya,
+    karena path_id hanya unik di dalam satu bagian."""
+    S = U.bagian(env, f)
+    pecah = f.name == 'data.unity3d'
+    return [(f'{rel}/{nm}' if pecah else rel, sf) for nm, sf in S.items()]
+
+
+def asal(data_dir, rel):
+    """File di disk untuk satu alamat <file>[/<bagian>]."""
+    p = data_dir / rel
+    while p != data_dir:
+        if p.is_file():
+            return p
+        p = p.parent
+    die(f'{rel}: tidak ada di {data_dir}')
 
 
 def png_name(rel, pid, name):
@@ -409,17 +434,17 @@ def cmd_list(data_dir, words):
         except Exception as e:
             print(f'[LEWAT] {f.name}: {e}')
             continue
-        rel = f.relative_to(data_dir).as_posix()
-        for o in env.objects:
-            if o.type.name != 'Texture2D':
-                continue
-            n = U.name_of(o)
-            if words and not any(w.lower() in n.lower() for w in words):
-                continue
-            d = o.read()
-            loc = 'resS' if d.m_StreamData and d.m_StreamData.size else 'inline'
-            fm = int(d.m_TextureFormat)
-            print(f'{rel:45s} {o.path_id:>22} {n[:40]:40s} {d.m_Width}x{d.m_Height} {SUPPORTED.get(fm, f"fmt{fm}!")} mip{d.m_MipCount} {loc}')
+        for rel, sf in bagian(env, f, f.relative_to(data_dir).as_posix()):
+            for o in sf.objects.values():
+                if o.type.name != 'Texture2D':
+                    continue
+                n = U.name_of(o)
+                if words and not any(w.lower() in n.lower() for w in words):
+                    continue
+                d = o.read()
+                loc = 'resS' if d.m_StreamData and d.m_StreamData.size else 'inline'
+                fm = int(d.m_TextureFormat)
+                print(f'{rel:45s} {o.path_id:>22} {n[:40]:40s} {d.m_Width}x{d.m_Height} {SUPPORTED.get(fm, f"fmt{fm}!")} mip{d.m_MipCount} {loc}')
 
 
 def cmd_dump(data_dir, out, names, paths):
@@ -427,17 +452,18 @@ def cmd_dump(data_dir, out, names, paths):
     n = 0
     for f in data_files(data_dir):
         rel = f.relative_to(data_dir).as_posix()
-        want_pid = {int(p.split(':')[1]) for p in paths if p.split(':')[0] == rel}
-        if not names and not want_pid:
+        if not names and not any(p.split(':')[0] == rel or p.startswith(rel + '/') for p in paths):
             continue
         env = U.load(f)
-        for o in env.objects:
-            if o.type.name != 'Texture2D':
-                continue
-            nm = U.name_of(o)
-            if nm in names or o.path_id in want_pid:
-                o.read().image.save(od / png_name(rel, o.path_id, nm))
-                n += 1
+        for rel, sf in bagian(env, f, rel):
+            want_pid = {int(p.split(':')[1]) for p in paths if p.split(':')[0] == rel}
+            for o in sf.objects.values():
+                if o.type.name != 'Texture2D':
+                    continue
+                nm = U.name_of(o)
+                if nm in names or o.path_id in want_pid:
+                    o.read().image.save(od / png_name(rel, o.path_id, nm))
+                    n += 1
     print(f'{n} PNG -> {od}')
 
 
@@ -454,13 +480,19 @@ def cmd_build(data_dir, png_dir, out, inline):
     for p in sorted(Path(png_dir).glob('*.png')):
         rel, pid, name = parse_png(p.name)
         jobs.setdefault(rel, []).append((pid, p))
-    for rel, items in jobs.items():
-        src = data_dir / rel
+    per = {}
+    for rel, items in jobs.items():                              # satu data.unity3d bisa berisi banyak bagian
+        per.setdefault(asal(data_dir, rel), []).extend((rel, pid, png) for pid, png in items)
+    for src, items in per.items():
+        rel_src = src.relative_to(data_dir).as_posix()
         env = U.load(src)
-        objs = {o.path_id: o for o in env.objects}
-        changed_inline = False
-        for pid, png in items:
-            o = objs.get(pid)
+        S = dict(bagian(env, src, rel_src))
+        semua = {o.path_id: o for o in env.objects}
+        sebelum, berubah, ress = None, {}, {}
+        for rel, pid, png in items:
+            if rel != rel_src and rel not in S:
+                die(f'{rel}: bagian itu tidak ada di {rel_src}')
+            o = (semua if rel == rel_src else S[rel].objects).get(pid)
             if o is None or o.type.name != 'Texture2D':
                 die(f'{rel}: path_id {pid} bukan Texture2D')
             d = o.read()
@@ -473,13 +505,21 @@ def cmd_build(data_dir, png_dir, out, inline):
             data = encode_mips(im, fmt, d.m_MipCount)
             sd = d.m_StreamData
             in_ress = sd is not None and sd.size and sd.path
-            if in_ress and not inline:
+            dalam = env.file.files if rel != rel_src else {}     # .resS yang ikut dikemas di dalam data.unity3d
+            nm = next((k for k in (sd.path, Path(sd.path).name) if k in dalam), None) if in_ress else None
+            if sebelum is None and (nm or inline or not in_ress):
+                sebelum = U.sidik(env, src)
+            if nm and not inline:
+                if len(data) != sd.size:
+                    die(f'{png.name}: ukuran data {len(data)} != {sd.size} (format/mip tidak cocok)')
+                ress.setdefault(nm, []).append((sd.offset, data))
+            elif in_ress and not inline:
                 if sd.path.startswith('archive:'):
                     die(f'{png.name}: tekstur ada di dalam bundle; pakai --inline')
                 rp = check_rel(sd.path)
-                dst = od / Path(rel).parent / rp
+                dst = od / Path(rel_src).parent / rp
                 if not dst.exists():
-                    copy_file(data_dir / Path(rel).parent / rp, dst)
+                    copy_file(src.parent / rp, dst)
                 if len(data) != sd.size:
                     die(f'{png.name}: ukuran data {len(data)} != {sd.size} (format/mip tidak cocok)')
                 with open(dst, 'r+b') as fh:
@@ -493,13 +533,21 @@ def cmd_build(data_dir, png_dir, out, inline):
                 if in_ress:
                     sd.offset, sd.size, sd.path = 0, 0, ''
                 d.save()
-                changed_inline = True
+                berubah[next(n for n, sf in U.bagian(env, src).items() if sf is o.assets_file), pid] = o.data
             # verifikasi: decode ulang mip 0 dan bandingkan dengan PNG
             dec = parse_image_data(data, d.m_Width, d.m_Height, fmt, o.assets_file.version, o.assets_file.target_platform)
             ps = psnr(np.array(dec.convert('RGBA'))[..., :3], np.array(im)[..., :3])
             print(f'{rel} {pid} {png.name[:50]:50s} PSNR {ps:5.1f}' + ('  <- RENDAH, cek!' if ps < 28 else ''))
-        if changed_inline:
-            U.save(env, src, od / rel)
+        if berubah or ress:
+            for nm, L in ress.items():
+                berubah[nm, None] = D3.tambal(env, nm, L)
+            dst = od / rel_src
+            U.save(env, src, dst)
+            del env, S, semua, o, d
+            salah = U.periksa_hasil(dst, src, sebelum, berubah)
+            if salah:
+                os.unlink(dst)
+                die(f'{rel_src}: verifikasi gagal pada {salah[:5]}, tidak ada file yang ditulis')
     print(f'Selesai -> {od}')
 
 

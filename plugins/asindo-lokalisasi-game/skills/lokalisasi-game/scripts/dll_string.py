@@ -42,20 +42,27 @@ class Dll:
           0x19: 1, 0x1C: 4}
 
     def __init__(self, path):
+        import logging
         import dnfile
+        logging.getLogger('dnfile').setLevel(logging.CRITICAL)      # peringatan heap berpadding nol tidak berguna di sini
+        with open(path, 'rb') as f:
+            if f.read(2) != b'MZ':
+                die(f'{path}: bukan file DLL')
         self.pe = dnfile.dnPE(path)
         if not self.pe.net:
             die('bukan assembly .NET (game IL2CPP?)')
         self.md = self.pe.net.mdtables
         us = self.pe.net.user_strings
-        self.base = self.pe.get_offset_from_rva(us.rva)
-        self.size = us.sizeof()
+        # DLL tanpa satu pun teks (banyak modul UnityEngine) tidak punya heap ini
+        self.base = self.pe.get_offset_from_rva(us.rva) if us else 0
+        self.size = us.sizeof() if us else 0
         self.data = bytearray(open(path, 'rb').read())
-        self.heap = {}
+        self.heap, self.kosong = {}, {0}        # kosong: letak entri tanpa isi (sah ditunjuk, tetapi bukan teks)
         p = 1
         while p < self.size:
             n, hl = self.rd_len(self.base + p)
             if n == 0:
+                self.kosong.add(p)
                 p += hl
                 continue
             s = bytes(self.data[self.base + p + hl:self.base + p + hl + n - 1]).decode('utf-16-le', 'replace')
@@ -240,6 +247,7 @@ def cmd_patch(src, peta, dst):
         die(f'verifikasi gagal, tidak ada file yang ditulis: {bad[:3]}')
     os.replace(tmp, dst)
     print(rep)
+    print('Lanjutkan dengan: cek_dll.py cek ASLI.dll HASIL.dll')
     if rep['tidak_ketemu']:
         print('[CEK] ada teks yang tidak ditemukan di kelas yang disebut (cek nama kelas / teks persis).')
 

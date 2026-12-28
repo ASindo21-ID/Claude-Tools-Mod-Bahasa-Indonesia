@@ -10,8 +10,10 @@
 
 Pengamanan khusus:
 - `ekstrak_aman.py`: menolak path absolut, `..`, dan symlink di arsip, memeriksa kelengkapan multi-part dan ruang disk, serta folder keluaran harus kosong.
-- `patch_rentang.py pasang`: mengecek SHA-256 semua file sebelum mengubah apa pun (semua-atau-tidak-sama-sekali), membuat backup otomatis, menulis ke file sementara lalu mengecek hasilnya sebelum mengganti, dan hanya membaca anggota zip yang tercantum di manifest.
+- `patch_rentang.py pasang`: mengecek SHA-256 semua file sebelum mengubah apa pun (semua-atau-tidak-sama-sekali), membuat backup otomatis, menulis ke file sementara lalu mengecek hasilnya sebelum mengganti, mengembalikan file yang sempat diganti kalau gagal di tengah jalan, dan hanya membaca anggota zip yang tercantum di manifest.
 - `dll_string.py`: hanya mengganti literal string. Ukuran DLL tetap dan tidak ada kode baru yang ditambahkan.
+- `cek_dll.py`: hanya membaca. DLL tidak dimuat atau dijalankan; susunan kodenya dihitung dari byte file.
+- `teks_ui.py atur`: hanya mengubah ukuran huruf, cara membungkus, dan kotak label. Ukuran file tetap, dan hasilnya ditulis hanya kalau semua objek lain terbukti identik.
 - `unreal_iostore.py patch`: hanya menulis `.utoc`/`.ucas` baru ke folder keluaran (folder game ditolak), menolak container terenkripsi dan path pengganti yang tidak ada di container, lalu memverifikasi hasil (chunk pengganti dibaca ulang, chunk lain dicek identik). Container signed ditolak secara default; flag `--signed-eksperimen` hanya menghitung ulang tabel hash per-blok dan **tidak** menyentuh tanda tangan RSA.
 - `unreal_sig.py`: hanya mendiagnosa penandatanganan. Tidak menambal `.exe`/`.dll`, tidak mengganti public key, dan tidak mencari atau membuat kunci.
 - `marmalade_dz.py bangun`: menulis `.dz` baru (arsip asli tidak disentuh), menolak nama file yang tidak ada di arsip, lalu membaca ulang hasil dan mencocokkan semua file. Path di dalam arsip divalidasi saat ekstrak.

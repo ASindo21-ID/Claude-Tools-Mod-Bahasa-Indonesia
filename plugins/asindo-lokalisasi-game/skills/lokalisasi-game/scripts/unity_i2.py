@@ -31,6 +31,9 @@ Perintah:
   uji   FILE [--path-id N]
         Round-trip: susun ulang tanpa perubahan, harus identik byte per byte.
 
+FILE boleh berupa .assets, bundle, atau data.unity3d (game yang semua datanya dikemas dalam satu file). Di data.unity3d,
+N boleh ditulis bersama nama bagiannya: --path-id resources.assets:123.
+
 Status: susunan "baru" (I2 2.8.x, tanpa Description) teruji di satu game (Unity 2022.3, IL2CPP).
 Susunan "lama" (dengan Description) dikenali tetapi belum teruji di game.
 File asli tidak pernah ditimpa: OUT harus berbeda dari FILE.
@@ -191,13 +194,21 @@ def _objek(env):
     return [o for o in env.objects if o.type.name == 'MonoBehaviour']
 
 
+def _di(o):
+    """' [resources.assets]' kalau filenya berisi beberapa bagian (data.unity3d, bundle scene)."""
+    b = o.assets_file.parent
+    banyak = hasattr(b, 'version_engine') and len([f for f in b.files.values() if hasattr(f, 'externals')]) > 1
+    return f' [{o.assets_file.name}]' if banyak else ''
+
+
 def _ambil(env, path_id=None):
-    """Cari objek I2 di env. Kembalikan (obj, data, info)."""
+    """Cari objek I2 di env. Kembalikan (obj, data, info). path_id = "123" atau "resources.assets:123" (data.unity3d)."""
     kandidat = []
+    di, _titik, nomor = (path_id or '').rpartition(':')
     for o in _objek(env):
-        if path_id is not None and o.path_id != path_id:
+        if path_id is not None and (str(o.path_id) != nomor or di and o.assets_file.name != di):
             continue
-        d = o.get_raw_data()
+        d = bytes(o.get_raw_data())
         if path_id is None and b'I2Languages' not in d[:96] and len(d) < 4096:
             continue
         info = parse(bytes(d))
@@ -205,10 +216,11 @@ def _ambil(env, path_id=None):
             kandidat.append((o, bytes(d), info))
     if not kandidat:
         die('tidak ada objek I2 (LanguageSource tanpa typetree) di file ini')
-    if len(kandidat) > 1 and path_id is None:
+    if len(kandidat) > 1:
         for o, _d, info in kandidat:
-            print(f"  path_id={o.path_id} nama={info['nama']} term={len(info['term'])}")
-        die('lebih dari satu objek I2; pilih dengan --path-id')
+            print(f"  path_id={o.path_id}{_di(o)} nama={info['nama']} term={len(info['term'])}")
+        die('lebih dari satu objek I2; pilih dengan --path-id' + (
+            ' BAGIAN:N, mis. --path-id resources.assets:123' if _di(kandidat[0][0]) else ''))
     return kandidat[0]
 
 
@@ -244,10 +256,11 @@ def cmd_cari(folder):
             path = os.path.join(root, fn)
             try:
                 with open(path, 'rb') as f:
-                    blob = f.read()
+                    blob = f.read(8)
+                    if b'UnityFS' not in blob:         # bundle terkompresi tidak bisa dicek sekilas, jadi tetap dimuat
+                        blob += f.read()
             except OSError:
                 continue
-            # bundle terkompresi tidak bisa dicek sekilas, jadi tetap dimuat
             if b'UnityFS' not in blob[:8] and b'I2Languages' not in blob and b'mTerm' not in blob:
                 continue
             del blob
@@ -264,11 +277,11 @@ def cmd_cari(folder):
                     continue
                 info = parse(d)
                 if not info:
-                    print(f'[?] {os.path.relpath(path, folder)} path_id={o.path_id}: bernama I2Languages '
+                    print(f'[?] {os.path.relpath(path, folder)}{_di(o)} path_id={o.path_id}: bernama I2Languages '
                           f'tetapi susunannya tidak dikenali')
                     continue
                 n += 1
-                print(f"{os.path.relpath(path, folder)}  path_id={o.path_id}  term={len(info['term'])}  "
+                print(f"{os.path.relpath(path, folder)}{_di(o)}  path_id={o.path_id}  term={len(info['term'])}  "
                       f"susunan={info['susunan']}")
                 for i, b in enumerate(info['bahasa']):
                     isi = sum(1 for t in info['term'] if t['teks'][i].strip())
@@ -341,20 +354,16 @@ def cmd_build(path, peta_path, out, pilih, path_id, lewati):
             harap = ganti.get((i, j), a['teks'][j])
             if b['teks'][j] != harap:
                 die(f"verifikasi gagal di term {a['term']!r} bahasa {j}")
+    nm = next(nm for nm, sf in unity_util.bagian(env, path).items() if sf is o.assets_file)
+    sebelum = unity_util.sidik(env, path)
     o.set_raw_data(baru_d)
     unity_util.save(env, path, out)
     # muat ulang dari disk
     env2 = unity_util.load(out)
-    asli = unity_util.load(path)
-    a_obj = {x.path_id: x for x in asli.objects}
-    b_obj = {x.path_id: x for x in env2.objects}
-    if a_obj.keys() != b_obj.keys():
-        die('jumlah/ID objek berubah setelah disimpan')
-    beda = [pid for pid in a_obj
-            if pid != o.path_id and bytes(a_obj[pid].get_raw_data()) != bytes(b_obj[pid].get_raw_data())]
+    beda = unity_util.periksa_hasil(env2, path, sebelum, {(nm, o.path_id): baru_d})
     if beda:
-        die(f'{len(beda)} objek LAIN ikut berubah (contoh path_id {beda[:5]})')
-    info2 = parse(bytes(b_obj[o.path_id].get_raw_data()))
+        die(f'{len(beda)} objek tidak sesuai setelah disimpan (contoh {beda[:5]})')
+    info2 = parse(bytes(unity_util.bagian(env2, path)[nm].objects[o.path_id].get_raw_data()))
     if not info2:
         die('objek I2 hasil tidak terbaca setelah dimuat ulang')
     n_lain = 0
@@ -372,7 +381,7 @@ def cmd_build(path, peta_path, out, pilih, path_id, lewati):
     terisi = sum(1 for t in info['term'] if t['teks'][ib].strip())
     print(f"bahasa target: {ib} = {info['bahasa'][ib]['nama']} [{info['bahasa'][ib]['kode']}]")
     print(f"diganti {len(ganti)} dari {terisi} string terisi ({len(info['term'])} term)")
-    print(f"objek I2: {len(d)} -> {len(baru_d)} byte; {len(a_obj) - 1} objek lain identik; "
+    print(f"objek I2: {len(d)} -> {len(baru_d)} byte; {len([k for k in sebelum if k[1] is not None]) - 1} objek lain identik; "
           f"{n_lain} string bahasa lain identik")
     print(f'VERIFIKASI OK -> {out}')
 
@@ -386,7 +395,8 @@ def main(a):
             return v
         return default
     pid = opsi('--path-id')
-    pid = int(pid) if pid is not None else None
+    if pid is not None and not re.fullmatch(r'(.+:)?-?\d+', pid):
+        die(f'--path-id {pid!r}: isi angka, atau BAGIAN:angka')
     bahasa = opsi('--bahasa')
     lewati = '--lewati-cek' in a
     if lewati:

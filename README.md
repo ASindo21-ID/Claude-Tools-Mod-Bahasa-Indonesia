@@ -2,11 +2,11 @@
 
 Plugin dan skill untuk **Claude** yang membantu membuat **mod Bahasa Indonesia** untuk game PC. Mulai dari membongkar file game, menerjemahkan semua teks dengan gaya bahasa yang enak dibaca, mengganti tulisan di gambar (rambu, dokumen, surat, poster), sampai membuat paket mod siap pasang.
 
-Dikembangkan dari pengalaman **ASindo** melokalisasi game Unity (Capsule Hotel, No One to See: Pinebark Camp), Unreal Engine 5 (Drunken Goddess Reflux), dan Marmalade SDK (THE GAME OF LIFE - The Official 2016 Edition).
+Dikembangkan dari pengalaman **ASindo** melokalisasi game Unity (Capsule Hotel, No One to See: Pinebark Camp, Volcano Princess), Unreal Engine 5 (Drunken Goddess Reflux), dan Marmalade SDK (THE GAME OF LIFE - The Official 2016 Edition).
 
 | Engine | Status |
 |---|---|
-| Unity (Mono) | Didukung: tabel bahasa, TextAsset, teks scene, string DLL, tekstur |
+| Unity (Mono) | Didukung: tabel bahasa, TextAsset, teks scene dan label antarmuka, string DLL, tekstur. Sejak v1.3.1 ada pemeriksaan teks yang terpotong/ketimpa, pemeriksaan DLL, dan dukungan game yang semua datanya dikemas dalam satu `data.unity3d` (terverifikasi di tingkat berkas) |
 | Unity (IL2CPP) | Tabel & tekstur didukung, string hardcode belum |
 | Unreal Engine 5 (IoStore .utoc/.ucas) | Didukung sejak v1.1: teks di paket, tekstur, patch container. **Teruji di game** pada satu game: Drunken Goddess Reflux (UE 5.8) |
 | Unreal .pak / .locres, dan Unreal Engine 4 | **Eksperimental**: baca .pak, dump/build .locres. Menulis .pak belum didukung, belum teruji di game |
@@ -27,16 +27,18 @@ Dikembangkan dari pengalaman **ASindo** melokalisasi game Unity (Capsule Hotel, 
 | `unity_lokalisasi.py` | Tabel Unity Localization (Addressables): dump, build, dan perbaikan CRC katalog |
 | `unity_teks.py` | TextAsset (tabel JSON/CSV/XML) |
 | `unity_i2.py` | Tabel bahasa I2 Localization (`I2Languages`) tanpa typetree: cari, dump, build (terverifikasi), uji round-trip |
-| `unity_string_mb.py` | Teks statis di scene/prefab (TextMeshPro, dll.) |
+| `teks_ui.py` | Label antarmuka Unity (UI Text, TextMeshPro, TextMesh): daftar lengkap, **cek teks yang terpotong/ketimpa/keluar kotak**, coba teks, dan atur ukuran huruf atau kotaknya |
+| `unity_string_mb.py` | Cari & ganti teks statis di scene/prefab (TextMeshPro, dll.), termasuk di komponen data (dialog, dokumen) |
 | `zfb_res.py` | Arsip halaman web tertanam ZFBrowser (`Resources/browser_assets`): list, ekstrak, bangun (terverifikasi), uji round-trip |
 | `html_teks.py` | Teks di halaman HTML (misalnya hasil `zfb_res.py ekstrak`): dump per kalimat, apply terjemahan tanpa mengubah tag/skrip (terverifikasi), uji round-trip |
 | `dll_string.py` | String hardcode di `Assembly-CSharp.dll` (Mono) |
+| `cek_dll.py` | Periksa DLL hasil mod sebelum dikirim: apa saja yang berubah, dan apakah kodenya masih akan diterima Mono. Hanya membaca, tidak menjalankan |
 | `tekstur.py` | Daftar/ambil/encode ulang tekstur (DXT1/DXT5/BC7/RGBA/RGB) dan pustaka edit gambar (hapus tulisan, tulis teks, rambu, dokumen, cap) |
 | `pratinjau_grid.py` | Pratinjau gambar dengan grid koordinat |
 | `cek_karakter.py` | Cek karakter terjemahan yang tidak ada di font game |
 | `cek_font.py` | Cek glyph langsung di berkas font TTF/OTF game (lebih pasti bila font disimpan utuh) |
 | `buat_paket.py` | ZIP + BACA DULU.txt, dipecah otomatis per 400 MiB |
-| `patch_rentang.py` | Patch kecil (hanya byte yang berubah / ekor tambahan) + pemasang dengan backup & cek versi |
+| `patch_rentang.py` | Patch kecil (hanya byte yang berubah / ekor tambahan / blok `data.unity3d` yang berubah) + pemasang dengan backup & cek versi |
 | `unreal_pak.py` | Unreal .pak (v3-v12, tanpa enkripsi): daftar, ambil, cari teks |
 | `unreal_iostore.py` | Unreal 5 IoStore .utoc/.ucas: daftar, ambil, cari teks, **patch** (ganti paket + hash, terverifikasi) |
 | `unreal_locres.py` | File .locres (tabel terjemahan standar UE): dump JSON & build ulang |

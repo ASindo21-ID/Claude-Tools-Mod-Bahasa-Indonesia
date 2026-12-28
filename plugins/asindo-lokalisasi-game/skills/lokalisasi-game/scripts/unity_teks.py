@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""TextAsset di file Unity (.assets / .bundle): daftar, ambil, dan ganti isinya.
+"""TextAsset di file Unity (.assets / .bundle / data.unity3d): daftar, ambil, dan ganti isinya.
 
 Perintah:
   list  FILE_UNITY                      daftar TextAsset (path_id, nama, ukuran, cuplikan)
@@ -7,6 +7,9 @@ Perintah:
   build FILE_UNITY PETA.json FILE_KELUARAN
         PETA.json: {"<path_id>": "path/file_baru.txt", ...}  (path relatif terhadap lokasi PETA.json)
         Isi TextAsset diganti dengan isi file baru, lalu disimpan ke FILE_KELUARAN (bukan file asli).
+
+File yang berisi beberapa bagian (data.unity3d, bundle scene) memakai kunci "<bagian>:<path_id>", mis.
+"resources.assets:123", karena path_id hanya unik di dalam satu bagian. `list` menampilkan kuncinya.
 
 Contoh pemakaian umum: tabel bahasa berbentuk JSON/CSV/XML di TextAsset (mis. I2 Localization
 yang diekspor, tabel {"e":[{"k":..,"v":..}]}, dll).
@@ -25,10 +28,31 @@ def clean(name):
     return re.sub(r'[^A-Za-z0-9._-]+', '_', name)[:80] or 'tanpa_nama'
 
 
-def textassets(env):
-    for o in env.objects:
-        if o.type.name == 'TextAsset':
-            yield o, o.read()
+def textassets(env, path):
+    """(bagian, objek) semua TextAsset. bagian kosong kalau filenya cuma berisi satu bagian."""
+    S = U.bagian(env, path)
+    if not S:
+        die(f'{path}: bukan file data Unity')
+    for nm, sf in S.items():
+        for o in sf.objects.values():
+            if o.type.name == 'TextAsset':
+                yield nm if len(S) > 1 else '', o
+
+
+def kunci(nm, o):
+    return f'{nm}:{o.path_id}' if nm else str(o.path_id)
+
+
+def pilih(T, k, src):
+    """Objek untuk satu kunci PETA. Kunci tanpa nama bagian diterima kalau path_id-nya hanya ada di satu bagian."""
+    if k in T:
+        return T[k]
+    calon = [x for x in T if x.rpartition(':')[2] == k]
+    if len(calon) > 1:
+        die(f'path_id {k} ada di beberapa bagian; pakai salah satu: {", ".join(sorted(calon))}')
+    if not calon:
+        die(f'path_id {k} bukan TextAsset di {src}')
+    return T[calon[0]]
 
 
 def as_bytes(d):
@@ -40,16 +64,18 @@ def main():
     a = sys.argv[1:]
     if len(a) == 2 and a[0] == 'list':
         env = U.load(a[1])
-        for o, d in textassets(env):
+        for nm, o in textassets(env, a[1]):
+            d = o.read()
             b = as_bytes(d)
             prev = b[:200].decode('utf-8', 'replace')[:60].replace('\n', ' ')
-            print(f'{o.path_id:>22}  {len(b):>9}  {d.m_Name[:40]:40s}  {prev}')
+            print(f'{kunci(nm, o):>22}  {len(b):>9}  {d.m_Name[:40]:40s}  {prev}')
     elif len(a) == 3 and a[0] == 'dump':
         env = U.load(a[1])
         od = out_dir(a[2], not_inside=[Path(a[1]).parent])
         n = 0
-        for o, d in textassets(env):
-            atomic_write(od / f'{clean(d.m_Name)}__{o.path_id}.txt', as_bytes(d))
+        for nm, o in textassets(env, a[1]):
+            d = o.read()
+            atomic_write(od / f"{clean(d.m_Name)}__{clean(nm) + '__' if nm else ''}{o.path_id}.txt", as_bytes(d))
             n += 1
         print(f'{n} TextAsset -> {od}')
     elif len(a) == 4 and a[0] == 'build':
@@ -57,23 +83,27 @@ def main():
         mp = read_json(peta)
         base = Path(peta).resolve().parent
         env = U.load(src)
-        objs = {str(o.path_id): o for o in env.objects}
-        for pid, rel in mp.items():
-            if pid not in objs or objs[pid].type.name != 'TextAsset':
-                die(f'path_id {pid} bukan TextAsset di {src}')
+        T = {kunci(nm, o): (nm or Path(src).name, o) for nm, o in textassets(env, src)}
+        sebelum, berubah, cek = U.sidik(env, src), {}, []
+        for k, rel in mp.items():
+            nm, o = pilih(T, k, src)
             new = safe_join(base, rel).read_bytes()
-            d = objs[pid].read()
+            d = o.read()
             d.m_Script = new.decode('utf-8', 'surrogateescape')
             d.save()
-            print(f'{pid} {d.m_Name}: {len(new)} byte')
+            berubah[nm, o.path_id] = o.data
+            cek.append((k, nm, o.path_id, new))
+            print(f'{k} {d.m_Name}: {len(new)} byte')
         size = U.save(env, src, out)
-        # verifikasi: muat ulang hasil dan bandingkan isinya
-        env2 = U.load(out)
-        o2 = {str(o.path_id): o for o in env2.objects}
-        for pid, rel in mp.items():
-            if as_bytes(o2[pid].read()) != safe_join(base, rel).read_bytes():
-                die(f'verifikasi gagal untuk {pid}')
-        print(f'OK -> {out} ({size} byte), isi sudah dicek ulang')
+        # verifikasi: muat ulang hasil, bandingkan isinya, dan pastikan objek lain tidak ikut berubah
+        env = U.load(out)
+        S = U.bagian(env, src)
+        salah = [k for k, nm, pid, new in cek if as_bytes(S[nm].objects[pid].read()) != new] \
+            or U.periksa_hasil(env, src, sebelum, berubah)
+        if salah:
+            os.unlink(out)
+            die(f'verifikasi gagal pada {salah[:5]}, tidak ada file yang ditulis')
+        print(f'OK -> {out} ({size} byte), isi sudah dicek ulang, objek lain identik')
     else:
         die(__doc__)
 

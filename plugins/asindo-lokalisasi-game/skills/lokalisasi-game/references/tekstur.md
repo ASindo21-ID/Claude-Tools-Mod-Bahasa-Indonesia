@@ -85,3 +85,5 @@ Kalau hanya `X_alb` yang diganti, huruf lama masih membayang saat terkena cahaya
 - Mengedit PNG hasil edit sebelumnya berulang kali. Selalu mulai dari PNG asli di job.
 - Format crunched/ETC/ASTC tidak didukung oleh `build`. Laporkan ke pengguna.
 - Nama PNG diubah, padahal `build` membaca file/path_id dari nama `<file>__<path_id>__<nama>.png`.
+- Game yang datanya dikemas dalam `data.unity3d`: hasil `build` adalah satu `data.unity3d`. Pakai file yang teksnya sudah diganti
+  sebagai sumber, bukan file asli (lihat B4 di `unity.md`).

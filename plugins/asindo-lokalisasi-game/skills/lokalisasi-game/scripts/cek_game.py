@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import die, run  # noqa: E402
+import unity_util  # noqa: E402
 
 
 def human(n):
@@ -166,7 +167,16 @@ def main():
                 ver = UnityPy.load(str(gg)).file.unity_version
         except Exception:
             pass
+        satu = d / 'data.unity3d'
+        dikemas = satu.is_file() and not (d / 'globalgamemanagers').exists()
+        if dikemas:
+            ver = unity_util.versi_game(d) or ''
         found.append(f'{kind} {ver} -> folder data: {d}')
+        if dikemas:
+            found.append(f'  Semua data dikemas dalam satu data.unity3d ({human(satu.stat().st_size)}). teks_ui.py, unity_string_mb.py, dan '
+                         'tekstur.py cukup diberi folder datanya;')
+            found.append('  unity_teks.py (TextAsset) dan unity_i2.py (tabel I2) diberi file data.unity3d itu; "unity_i2.py cari" diberi '
+                         'foldernya. Lihat bagian B4 di references/unity.md.')
         aa = d / 'StreamingAssets' / 'aa'
         if (aa / 'catalog.json').exists() or (aa / 'catalog.bin').exists():
             found.append('  Addressables ditemukan (StreamingAssets/aa). Bundle yang diubah perlu CRC di katalog dinolkan.')
@@ -175,6 +185,7 @@ def main():
                 found.append('  Unity Localization: ' + ', '.join(loc[:12]) + (' ...' if len(loc) > 12 else ''))
         if (d / 'resources.assets').exists():
             found.append('  Cek TextAsset & MonoBehaviour (I2 Languages, tabel JSON/CSV) di resources.assets / sharedassets*.assets')
+        found.append('  Label antarmuka di scene/prefab: teks_ui.py daftar (lalu teks_ui.py cek setelah diterjemahkan)')
         if i2_ada(d):
             found.append('  I2 Localization ditemukan (objek "I2Languages"). Tanpa typetree -> unity_i2.py cari/dump/build.')
         ba = d / 'Resources' / 'browser_assets'

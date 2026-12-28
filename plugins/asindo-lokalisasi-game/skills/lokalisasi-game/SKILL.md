@@ -1,6 +1,6 @@
 ---
 name: lokalisasi-game
-description: Lokalisasi (mod bahasa) game PC ke Bahasa Indonesia gaya ASindo. Mulai dari membongkar file game (Unity, Unreal Engine 5, dan Marmalade SDK; Unreal Engine 4 secara eksperimental), menerjemahkan semua teks, mengganti tulisan di tekstur, sampai membuat paket mod siap pasang. Pakai saat pengguna ingin menerjemahkan game, membuat mod/patch bahasa Indonesia, atau mengirim file game untuk dilokalisasi.
+description: Lokalisasi (mod bahasa) game PC ke Bahasa Indonesia gaya ASindo. Mulai dari membongkar file game (Unity, Unreal Engine 5, dan Marmalade SDK; Unreal Engine 4 secara eksperimental), menerjemahkan semua teks, mengganti tulisan di tekstur, sampai membuat paket mod siap pasang. Pakai saat pengguna ingin menerjemahkan game, membuat mod/patch bahasa Indonesia, memperbaiki teks mod yang terpotong atau ketimpa, atau mengirim file game untuk dilokalisasi.
 ---
 
 # Lokalisasi Game ke Bahasa Indonesia (gaya ASindo)
@@ -56,7 +56,8 @@ Kalau game Unreal punya `.sig` atau container `signed` (makin umum di UE5, terma
 ### Langkah 2: Inventaris SEMUA teks (jangan ada yang terlewat)
 Kumpulkan semua sumber teks sebelum menerjemahkan apa pun:
 - Tabel bahasa: Unity Localization, I2 Languages (`unity_i2.py cari`; untuk objek tanpa typetree), TextAsset JSON/CSV/XML.
-- Teks UI statis di scene: `unity_string_mb.py scan` (tambah `--kata` untuk menu satu kata seperti QUIT/OPTIONS).
+- Teks antarmuka di scene/prefab: `teks_ui.py daftar`. Isinya semua label UI Text, TextMeshPro, dan TextMesh, dibaca dari komponennya, jadi label satu kata atau satu aksara ikut dan tidak ada noise. Label yang kolom `kunci`-nya terisi diatur sistem lokalisasi. **Label tanpa `kunci` diperiksa satu per satu**: yang tidak disentuh kode akan tampil apa adanya di game.
+- Teks lain di scene dan komponen data (dialog, dokumen, daftar barang): `unity_string_mb.py scan` (tambah `--kata` untuk teks satu kata seperti QUIT/OPTIONS). Pakai ini juga kalau `daftar` melaporkan ada komponen yang tidak terbaca.
 - Halaman web tertanam (plugin ZFBrowser): `<Game>_Data/Resources/browser_assets` berisi HTML/CSS/JS/gambar. Bongkar dengan `zfb_res.py list/ekstrak`, lalu inventaris teks HTML (`html_teks.py dump`) dan gambar bertulisan di dalamnya.
 - String hardcode di DLL: `dll_string.py dump`. Pilih yang tampil ke pemain, seperti nama bahasa, notifikasi, dan fallback.
 - Tulisan di tekstur: `tekstur.py list --cari sign,poster,paper,label,note,doc,menu,text,logo`, lalu lihat gambarnya.
@@ -73,7 +74,7 @@ Laporkan ringkas ke pengguna: berapa string yang ditemukan, berapa tekstur bertu
 - Pertahankan semua tag dan placeholder (`<color>`, `<size>`, `{0}`, `%s`, `\n`, `[E]`) persis seperti aslinya.
 - Simpan terjemahan di file kerja (JSON/py) yang urutannya sama dengan tabel asli supaya mudah diperiksa ulang.
 - Konsisten: nama tokoh, nama tempat, dan istilah game diambil dari satu glosarium.
-- Teks UI (tombol, menu) harus pendek supaya muat. Bandingkan panjangnya dengan teks asli.
+- Teks UI (tombol, menu) harus pendek supaya muat. Bandingkan panjangnya dengan teks asli. Di game Unity, `teks_ui.py cek` menghitungnya dengan font dan kotak dari game itu sendiri.
 - Jalankan `scripts/cek_karakter.py` untuk memastikan tidak ada karakter yang tidak dimiliki font game. Kalau game menyimpan font TTF/OTF utuh, pakai `scripts/cek_font.py` (memeriksa glyph langsung di berkas font, jadi lebih pasti).
 - Kalau game punya terjemahan resmi bahasa lain, bandingkan panjangnya: terjemahan yang tidak lebih panjang dari bahasa resmi terpanjang akan muat sebaik bahasa resmi itu (`marmalade_teks.py loca-panjang`, atau cara serupa untuk engine lain).
 
@@ -102,6 +103,8 @@ Setiap tekstur dicek secara visual: buat pratinjau sebelum/sesudah dengan `prati
 
 ### Langkah 7: Verifikasi menyeluruh (sebelum menyerahkan)
 - Muat ulang setiap file hasil (UnityPy) dan pastikan jumlah objek sama dan teks/gambar terbaca.
+- Unity: jalankan `teks_ui.py cek FOLDER_ASLI --mod FOLDER_MOD --teks TABEL.json`. Temuan TERPOTONG, MENIMPA, dan KELUAR LATAR diperbaiki dulu (persingkat kata, atau `teks_ui.py atur`), lalu cek lagi. Teks yang dirakit kode dicoba dengan `teks_ui.py uji`.
+- Unity Mono, kalau DLL diubah: `cek_dll.py cek ASLI.dll MOD.dll`. Hasil BAHAYA berarti jangan dikirim. Setiap teks bertanda [CEK] dilihat ulang, dan daftar donor (`--rinci`) dipastikan hanya berisi teks log/galat.
 - Marmalade: `marmalade_dz.py bangun` harus berakhir dengan `VERIFIKASI OK`. Ekstrak arsip hasil dan `diff -rq` terhadap ekstraksi asli: yang berbeda harus persis file yang diganti. Dump ulang tekstur dari arsip hasil, lalu lihat.
 - Unreal: `unreal_iostore.py patch` harus berakhir dengan `VERIFIKASI OK`. Ambil ulang paket dari container hasil, lalu parse semua tabel. Round-trip parser tabel buatan sendiri harus identik byte per byte sebelum dipakai.
 - Pastikan byte di luar bagian yang diubah identik dengan aslinya. `patch_rentang.py buat` menunjukkan rentang perubahannya.
@@ -114,6 +117,7 @@ Setiap tekstur dicek secara visual: buat pratinjau sebelum/sesudah dengan `prati
 - Buat paketnya:
   `python3 -I scripts/buat_paket.py kerja/mod "BACA DULU.txt" Nama_Game_Bahasa_Indonesia_ASindo`
   Defaultnya ZIP dengan batas 400 MiB per bagian (dipecah otomatis). Pakai 7z hanya kalau pengguna memintanya.
+- Memperbaiki mod yang sudah dikirim: beri **ZIP lengkap versi baru**. Patch kecil untuk yang sudah pasang hanya tambahan, bukan pengganti.
 - Opsional, untuk dibagikan ke pemain lain: `patch_rentang.py buat` (lihat `references/distribusi.md`).
 
 ### Langkah 9: Serahkan
@@ -125,8 +129,13 @@ Kirim file hasilnya, lalu jelaskan singkat: apa saja yang diterjemahkan, cara pa
 - **Orientasi tekstur.** Banyak tulisan di tekstur terbalik vertikal (`mode='flip'`) atau diputar 90 derajat (`mode='rot90'`). Tiru orientasi teks aslinya.
 - **Huruf yang menempel bingkai.** `swap2` membuang komponen yang menyentuh tepi kotak. Kalau huruf menempel ke bingkai, timpa area teks dengan warna latar lalu pakai `text_fit` (lihat resep di `references/tekstur.md`).
 - **Addressables:** bundle yang diubah wajib dinolkan CRC-nya di `catalog.json` (`unity_lokalisasi.py crc`). Kalau tidak, game menolak memuatnya.
+- **Label statis yang luput:** label tanpa komponen lokalisasi dan tidak disentuh kode sering berbahasa Inggris di semua bahasa, jadi mudah dikira bagian dari gambar. Contoh nyata: "Messages", "now", dan "message" di layar HP game Unity. Bandingkan hasil `teks_ui.py daftar` dengan tabel bahasa.
+- **Teks ketimpa atau kekecilan jarang cuma satu.** Kalau pemain melapor satu layar, periksa semua layar dengan `teks_ui.py cek` sebelum mengirim perbaikan.
+- **Ukuran huruf bisa datang dari tempat lain.** Ada game yang menimpa ukuran label dari tabel bahasanya saat berjalan. Mengubah komponennya tidak berpengaruh, jadi ubah di tabelnya. Sebaliknya, label yang memakai Best Fit/Auto Size mengabaikan ukuran dari tabel dan hanya mematuhi ukuran maksimumnya.
+- **Mengubah kode DLL selain teks itu berisiko.** Menukar urutan instruksi saja bisa membuat method butuh stack lebih banyak dari yang tertulis di kepalanya. Mono lalu menolak method itu saat dipakai, dan layarnya berhenti di angka contoh bawaan (pernah terjadi: halaman profil pemain terlihat seperti save rusak). Hindari kalau bisa; kalau terpaksa, wajib lolos `cek_dll.py`.
 - **DLL:** teks yang lebih panjang butuh string "donor", yaitu string log/debug yang tidak pernah tampil. Pilih donor dari hasil `dll_string.py dump`, jangan dari string UI. Literal yang dipakai beberapa kelas cukup ditulis di tiap kelas dengan terjemahan yang sama: alat menimpanya sekali di tempat (atau memakai satu donor bersama).
 - **Gambar beresolusi kecil** (misalnya koran 256 px) sering cuma berisi noise. Jelaskan ke pengguna dengan contoh gambarnya. Jangan mengarang terjemahan.
+- **Satu `data.unity3d`.** Di game yang semua datanya dikemas dalam satu file, tiap langkah (teks, TextAsset, tekstur, ukuran huruf) menulis `data.unity3d` lagi. Jalankan berantai: hasil langkah sebelumnya jadi sumber langkah berikutnya. Kalau selalu mulai dari file asli, perubahan sebelumnya hilang (bagian B4 di `references/unity.md`).
 - **IL2CPP** (ada `GameAssembly.dll`, tanpa `Managed/Assembly-CSharp.dll`): string hardcode ada di `global-metadata.dat`. Skrip DLL di sini tidak mendukungnya, jadi beri tahu pengguna.
 - **Game di-update** maka mod harus dibuat ulang. Selalu tulis catatan ini di BACA DULU.
 - **Batas pengiriman pengguna** (jumlah file per pesan, ukuran): minta file dipecah (7z multi-part) dan tunggu sampai lengkap.
@@ -134,8 +143,8 @@ Kirim file hasilnya, lalu jelaskan singkat: apa saja yang diterjemahkan, cara pa
 - **Unreal .pak:** repo belum bisa menulis `.pak`. Kalau teks hanya ada di `.locres` di dalam pak, katakan terus terang ke pengguna (lihat `references/unreal.md`).
 - **Marmalade `.dz`:** hasilnya satu file `.dz` pengganti. Binary `.s86` dikunci checksum oleh loader, jadi teks hardcode di kode (notifikasi online) tidak bisa diterjemahkan. Jangan menambal loader. Sebutkan di BACA DULU.
 - **I2 Localization tanpa typetree:** jangan menyerah saat `read_typetree()` gagal. `unity_i2.py` membaca tabelnya langsung; jalankan `uji` (round-trip identik) sebelum `build`. Terjemahan kosong membuat I2 jatuh ke bahasa lain, jadi pakai satu spasi bila perlu.
-- **Hasil `scan` terlalu sedikit?** Menu satu kata baru muncul dengan `--kata`. Jangan terjemahkan nama trigger animasi (`Normal`, `Pressed`, ...) dan sumbu input (`Submit`, `Cancel`, ...).
-- **Kotak teks UI pas-pasan:** terjemahan yang lebih panjang terlipat dan terpotong. Cari padanan sepanjang aslinya untuk label berjajar, atau pakai `"overflow": true` di PETA `unity_string_mb.py` (berlaku untuk UI Text dan TextMeshPro).
+- **Hasil `scan` terlalu sedikit?** Pakai `teks_ui.py daftar` untuk label. Di `scan`, teks satu kata baru muncul dengan `--kata`. Jangan terjemahkan nama trigger animasi (`Normal`, `Pressed`, ...) dan sumbu input (`Submit`, `Cancel`, ...).
+- **Kotak teks UI pas-pasan:** terjemahan yang lebih panjang terlipat dan terpotong. Cari padanan sepanjang aslinya untuk label berjajar, pakai `"overflow": true` di PETA `unity_string_mb.py` (UI Text dan TextMeshPro), atau kecilkan hurufnya dengan `teks_ui.py atur`.
 - **Antarmuka berupa gambar:** game kecil sering menaruh tombol, dialog, dan seluruh "halaman web" sebagai tekstur. Hitung dulu jumlahnya dan laporkan; halaman padat teks itu pekerjaan besar, jadi tanyakan cakupannya ke pengguna.
 - **Tekstur di `.resS` yang sangat besar:** pakai `tekstur.py build --inline` supaya gambar hasil edit masuk ke file `.assets` (kecil), bukan menyalin `.resS` berukuran GB. Kalau file `.assets` yang sama juga perlu ganti teks, bangun tekstur dulu, lalu jalankan `unity_string_mb.py apply` di atas hasilnya.
 - **Konten sensitif di game dewasa:** haluskan kata kasar. Teks yang menyeksualkan anak di bawah umur atau menggambarkan kekerasan seksual terhadap anak tidak diterjemahkan; biarkan apa adanya dan sebutkan di laporan serta BACA DULU.

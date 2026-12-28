@@ -1,5 +1,61 @@
 # Riwayat versi
 
+## v1.3.1 (Desember 2026)
+Pemeriksaan **teks yang terpotong/ketimpa**, pemeriksaan **DLL**, dan dukungan game yang semua datanya dikemas dalam satu
+**`data.unity3d`**. Dari pengalaman memperbaiki mod Volcano Princess (Unity 6000.0, Mono) dan No One to See: Pinebark Camp
+(Unity 2022.3, Mono).
+- **Terverifikasi di tingkat berkas** (28 Desember 2026): pembacaan label dicocokkan pada 13 set file game Unity 2019.2
+  sampai 6000.0; `cek_dll.py --semua` tidak memberi alarm palsu pada 29 DLL dari berbagai game, lalu 200 DLL lain dari tiga game.
+  Hasil di `data.unity3d` dicocokkan dengan hasil di file lepas pada 8 set file game (Unity 2019.2 sampai 6000.0); wadahnya
+  dirakit sendiri dari file lepas itu. `teks_ui.py atur` dan `data.unity3d` **belum teruji di game**.
+- **Tidak ada yang dihapus.** Semua file, perintah, dan opsi v1.3.0 tetap ada. Dengan masukan yang sama, `unity_string_mb.py
+  apply` dan `dll_string.py` menghasilkan berkas yang identik dengan v1.3.0, dan semua teks yang ditemukan `scan` v1.3.0
+  tetap ditemukan (diuji pada 13 set file game dan 6 DLL). Yang hilang dari `scan` hanya noise seperti "ff&". Pengecualian:
+  di Unity 6 isinya sama, tetapi letak objeknya sekarang mengikuti file asli (lihat Diperbaiki).
+
+Baru:
+- `teks_ui.py`: label antarmuka Unity, dibaca dari komponennya (UI Text, TextMeshPro, TextMesh).
+  - `daftar`: semua label beserta jalur objeknya dan apakah diatur sistem lokalisasi. Tidak menebak dari string, jadi label
+    satu kata, satu huruf, dan angka ikut, tanpa noise. Kelas turunan Text/TextMeshPro buatan game juga ikut. Hasilnya bisa
+    langsung dipakai `unity_string_mb.py apply`.
+  - `cek`: terjemahan yang terpotong, menimpa teks lain, keluar dari kotak atau gambar latarnya, padahal teks aslinya tidak.
+    Dihitung dengan font dan kotak dari game itu sendiri.
+  - Sumbernya boleh folder data, satu file, bundle, atau `data.unity3d`. Folder yang salah ditolak dengan pesan jelas, bukan
+    dilaporkan "0 temuan".
+  - `uji`: coba teks tertentu di label tertentu. `atur`: ukuran huruf, Best Fit/Auto Size, lebar kotak, dan posisi.
+- `cek_dll.py`: membandingkan DLL asli dan hasil mod: method yang berubah, pasangan teks lama dan baru, placeholder atau spasi
+  yang hilang, dan susunan IL (kedalaman stack, lompatan, penunjuk teks). Teks donor dipisahkan dari teks terjemahan.
+  Terbukti menangkap kesalahan nyata yang membuat satu layar game berhenti di angka contoh. Hanya membaca file.
+- `unity_ui_util.py`: pustaka bersama untuk `teks_ui.py` dan `unity_string_mb.py`.
+- **`data.unity3d`**: teks di komponen (`unity_string_mb.py scan`/`apply`), TextAsset (`unity_teks.py`), tabel I2 (`unity_i2.py`),
+  dan tekstur (`tekstur.py`) di dalamnya bisa diganti langsung, dengan perintah yang sama. Bagian yang tidak diubah tetap
+  identik, dan setiap hasil dimuat ulang lalu dicocokkan. Gambar dan model dibaca seperlunya, jadi file 1 GB (isi 2,6 GB)
+  cukup dengan memori sekitar 650 MB. Pustakanya: `data_unity3d.py`.
+- `patch_rentang.py`: mode `susun` untuk `data.unity3d`. Hanya blok yang berubah yang disimpan, walaupun ukuran filenya berubah:
+  mod `data.unity3d` 1 GB (teks, ukuran huruf, tiga gambar) menjadi patch 0,8 MB.
+
+Diperbaiki:
+- `unity_string_mb.py`: label satu aksara (Mandarin/Jepang/Korea, misalnya "否" atau "1月") terlewat walau memakai `--kata`.
+  Teks Kiril dan Thai, serta "OK"/"No" dengan `--kata`, sekarang juga ikut.
+- `dll_string.py`: DLL tanpa teks sama sekali (banyak modul UnityEngine) tidak lagi berhenti dengan traceback.
+- `unity_string_mb.py`: `"overflow": true` ditolak di game Unity 2019.2 ke atas karena letak datanya berbeda dari Unity 2018.
+  Sekarang mengenali TMP 1.x, 2.0, dan 2.1 ke atas, serta UI Text versi baru. Cara v1.3.0 tetap dipakai sebagai cadangan.
+- Unity 6: objek di file game ada di kelipatan 16 byte, tetapi hasil simpan memakai kelipatan 8, jadi semua objek ikut bergeser.
+  Sekarang objek yang membesar ditaruh di ujung file dan objek lain tidak dipindah, sama seperti mod Volcano Princess.
+- `unity_teks.py` dan `unity_i2.py`: di file yang berisi beberapa bagian, objek dengan `path_id` sama bisa tertukar atau
+  ditolak. Sekarang kuncinya boleh memakai nama bagian (`resources.assets:123`), dan kunci yang mendua ditolak dengan jelas.
+- `patch_rentang.py pasang`: kalau gagal di tengah jalan, file yang sempat diganti dikembalikan. Backup lama dari versi game
+  sebelumnya diperbarui, tidak lagi dipakai begitu saja. File game yang terpaksa disimpan utuh di patch ditandai [CEK].
+
+Diubah:
+- `SKILL.md` dan `references/unity.md`: inventaris label memakai `teks_ui.py daftar`; `teks_ui.py cek` dan `cek_dll.py` masuk
+  langkah verifikasi; pelajaran baru (label statis yang luput, ukuran huruf dari tabel, risiko mengubah kode DLL).
+- `references/unity.md`: bagian B4 (`data.unity3d`, termasuk cara menjalankan langkahnya berantai) dan B5 (Unity 6).
+- `references/distribusi.md`: perbaikan mod selalu berupa ZIP lengkap; patch kecil hanya tambahan.
+- `unity_string_mb.py apply`, `unity_teks.py build`, dan `tekstur.py build --inline`: hasilnya dimuat ulang dan semua objek lain
+  dicocokkan dengan aslinya. Kalau ada yang berbeda, hasilnya tidak ditulis.
+- `cek_game.py` dan `dll_string.py`: menunjuk ke alat yang baru. `cek_game.py` juga mengenali game yang memakai `data.unity3d`.
+
 ## v1.3.0 (Desember 2026)
 Dukungan **I2 Localization tanpa typetree**, **halaman web tertanam ZFBrowser** (`Resources/browser_assets`), dan
 **halaman HTML**, ditambah perbaikan pemindaian teks Unity. Dari pengalaman melokalisasi The Game of Life 2 (Unity 2022.3,
