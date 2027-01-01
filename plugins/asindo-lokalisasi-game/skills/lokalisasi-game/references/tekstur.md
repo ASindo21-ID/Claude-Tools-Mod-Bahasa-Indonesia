@@ -17,6 +17,23 @@ A = T.load('kerja/png/sharedassets14.assets__55__Sign1.png')
 T.save(A, 'kerja/png_edit/sharedassets14.assets__55__Sign1.png')   # nama file HARUS sama
 ```
 
+## Cara cepat untuk banyak gambar: resep JSON
+Untuk belasan gambar atau lebih, tulis semua penggantian di satu file dan jalankan sekali. Masukannya PNG biasa, jadi bisa dipakai
+untuk Unity, Unreal, Marmalade, dan Stingray.
+```
+python3 -I scripts/gambar_ulang.py contoh > resep.json
+python3 -I scripts/gambar_ulang.py terapkan resep.json kerja/png kerja/png_edit
+```
+- `putar`: atlas iklan sering menyimpan poster miring 90 derajat. Tulis `"putar": 90` lalu pakai koordinat gambar yang sudah tegak.
+- `hapus` cara `halus` (default) hanya menghapus piksel sewarna huruf, jadi foto dan ilustrasi di belakangnya tetap utuh. Kalau huruf
+  berdekatan dengan gambar, batasi dengan `poligon`. Untuk latar bergaris tegak atau gradasi mendatar pakai cara `kolom`.
+- `tinggi` = tinggi huruf kapital di gambar asli. Huruf mengecil sendiri kalau tidak muat, dan alat memberi tanda [CEK] kalau
+  mengecilnya banyak: ringkas kalimatnya.
+- `putar` di langkah `tulis` untuk teks miring, `busur` untuk teks melingkar, `bayang` untuk bayangan, `pelat` untuk bingkai tebal di
+  sekeliling huruf (sekaligus menutup huruf lama pada judul bergaya kartun).
+- `kanal: "alfa"` untuk decal yang hurufnya disimpan di alfa.
+- Setelah selesai, LIHAT semua hasilnya. Ulangi dari PNG asli dengan resep yang diperbaiki.
+
 ## Resep
 
 ### 1. Rambu warna datar (KEEP OUT, DANGER)
@@ -76,6 +93,8 @@ Kalau hanya `X_alb` yang diganti, huruf lama masih membayang saat terkena cahaya
 - `dump` semua peta dengan awalan nama yang sama, lalu lihat apakah bentuk huruf lama terlihat di sana (tulisan tangan pun
   sering tercetak di peta kilap). Relief DXT5 menyimpan data di kanal alfa dan hijau, jadi periksa kanal itu, bukan warnanya.
 - Pakai masker tinta yang sama dengan `X_alb`, lebarkan beberapa piksel, lalu ratakan di semua kanal (termasuk alfa).
+- Relief huruf yang rapi: setelah topeng (mask) hurufnya diganti, hitung ulang normal map dengan
+  `gambar_ulang.py relief TOPENG_ASLI TOPENG_BARU NORMAL_ASLI NORMAL_BARU`. Arah dan kekuatannya dipelajari dari pasangan aslinya.
 - Tanda menyala (`_emi`, misalnya EXIT) harus digambar ulang dengan posisi dan ukuran yang persis sama di `_alb` dan `_emi`.
 
 ## Kesalahan umum

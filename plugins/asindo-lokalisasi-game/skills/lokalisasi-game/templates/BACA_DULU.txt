@@ -16,6 +16,9 @@ CARA PASANG
    *.ucas. Kedua file WAJIB ditimpa bersamaan.)
    (Marmalade: copy file "<Game>.dz" dari zip ke folder game, timpa yang
    lama.)
+   (Stingray: copy folder "data" dari zip. Isinya 3 file baru
+   *.patch_N; tidak ada file asli yang ditimpa. Cara hapusnya: hapus ketiga
+   file itu, karena Verify integrity tidak menghapusnya.)
    File yang ditimpa (sebaiknya backup dulu):
      <daftar file>
 3. Jalankan game, buka Pengaturan > Bahasa, pilih "Indonesia (ASindo)".
@@ -30,5 +33,7 @@ CATATAN
 - Yang sengaja dibiarkan: <merek/logo, koran yang tidak terbaca, ...>.
 - Nama orang, nama tempat, dan merek dibiarkan asli.
 - Gameplay tidak diubah sama sekali.
+- <Kalau game online atau memakai anti-cheat: tulis risikonya pada akun, dan
+  bahwa mod harus dihapus kalau game menolaknya.>
 
 ASindo

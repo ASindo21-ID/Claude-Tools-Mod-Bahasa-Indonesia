@@ -1,5 +1,33 @@
 # Riwayat versi
 
+## v1.3.2 (Desember 2026)
+Dukungan engine **Stingray / Bitsquid**, arsip **ZIP terpecah (.z01 ... .zip)**, dan alat **gambar ulang berbasis resep** untuk semua
+engine. Dari pengalaman melokalisasi Helldivers 2 (11.902 teks unik dan 73 gambar).
+- **Teks teruji tampil di game** (30 Desember 2026, Helldivers 2). Di tingkat berkas, 23.561 string dibaca ulang dari patch hasil
+  (jumlah, ID, tag, dan cap waktu cocok), dan 73 tekstur dibaca ulang dengan pembaca terpisah. Tekstur dan kamus XAML **belum
+  dilihat di game**. Game memakai anti-cheat, jadi mod bisa ditolak; alat ini tidak melewatinya.
+- **Tidak ada yang dihapus.** Semua file, perintah, dan opsi v1.3.1 tetap ada.
+
+Baru:
+- `stingray_teks.py`: teks semua bahasa di game Stingray: `info`, `cari`, `dump`, `build`, `cek`. Hasilnya file `.patch_N`; file asli
+  tidak disentuh. Cap waktu subtitle dijaga otomatis, dan versi HURUF BESAR dibuat sendiri. Kamus XAML (label antarmuka NoesisGUI
+  yang terpisah dari bank teks) ikut dengan `--kamus`.
+- `stingray_tekstur.py`: tekstur Stingray: `list`, `ambil` (bisa versi kecil untuk OCR), `pasang` (bisa digabung dengan patch teks).
+  Format BC1, BC3, BC4, BC5, BC7, RGBA8, BGRA8, R8.
+- `stingray_util.py`: pustaka bersama untuk dua alat di atas. Mengenali data `bundles.nxa` dan paket biasa.
+- `zip_pecah.py`: ZIP terpecah gaya WinZip/WinRAR: `list` dan `ekstrak`, bisa sebagian saja (`--cocok REGEX`), tanpa menggabungkan
+  bagian-bagiannya dulu. Mendukung ZIP64 dan mengecek CRC.
+- `gambar_ulang.py`: ganti tulisan di banyak PNG dengan satu resep JSON: hapus huruf tanpa merusak gambar di belakangnya, teks miring,
+  melingkar, berbayang, berbingkai, dan atlas yang diputar 90 derajat. Perintah `relief` menghitung ulang normal map huruf.
+- `references/stingray.md`: panduan engine Stingray, termasuk peringatan anti-cheat.
+
+Diubah:
+- `ekstrak_aman.py`: menerima `.z01 ... .zip` dan `.zip.001`.
+- `cek_game.py`: mengenali Stingray, dan memberi tahu kalau ada Easy Anti-Cheat, BattlEye, GameGuard, atau XIGNCODE3.
+- `SKILL.md`: engine baru, risiko anti-cheat disampaikan sebelum mulai, resep gambar, dan enam pelajaran baru.
+- `references/tekstur.md`, `references/engine-lain.md`, `references/distribusi.md`, dan `templates/BACA_DULU.txt`: menyesuaikan.
+- `requirements.txt`: tambah `lz4` dan `texture2ddecoder` (untuk Stingray).
+
 ## v1.3.1 (Desember 2026)
 Pemeriksaan **teks yang terpotong/ketimpa**, pemeriksaan **DLL**, dan dukungan game yang semua datanya dikemas dalam satu
 **`data.unity3d`**. Dari pengalaman memperbaiki mod Volcano Princess (Unity 6000.0, Mono) dan No One to See: Pinebark Camp

@@ -118,6 +118,38 @@ def marmalade_info(dzs, files):
     return out
 
 
+def stingray_ada(files):
+    """True kalau ada indeks bundles.nxa, atau paket Stingray (nama 16 digit heksa, magic 0xF0000011)."""
+    n = 0
+    for p in files:
+        if p.name.lower() == 'bundles.nxa':
+            return True
+        if len(p.name) == 16 and all(c in '0123456789abcdef' for c in p.name) and n < 20:
+            n += 1
+            try:
+                with open(p, 'rb') as f:
+                    if f.read(4) == b'\x11\x00\x00\xf0':
+                        return True
+            except OSError:
+                pass
+    return False
+
+
+ANTI_CHEAT = (('Easy Anti-Cheat', ('easyanticheat',)), ('BattlEye', ('battleye', 'beservice')),
+              ('nProtect GameGuard', ('gameguard',)), ('XIGNCODE3', ('xigncode',)))
+
+
+def anti_cheat(files, root):
+    """Nama anti-cheat yang terlihat dari nama file/folder."""
+    ada = set()
+    for p in files:
+        t = str(p.relative_to(root)).lower()
+        for nama, kata in ANTI_CHEAT:
+            if any(k in t for k in kata):
+                ada.add(nama)
+    return sorted(ada)
+
+
 def pak_unreal(p):
     """True kalau .pak punya magic footer Unreal (0x5A6F12E1). File .pak Chromium/CEF tidak punya."""
     try:
@@ -211,6 +243,11 @@ def main():
     dzs = [p for p in files if p.suffix.lower() == '.dz']
     if dzs or 's3e.icf' in names or any(n.endswith('.s86') for n in names):
         found.extend(marmalade_info(dzs, files))
+    if stingray_ada(files):
+        found.append('Stingray/Bitsquid (Autodesk) -> baca references/stingray.md. Alat: stingray_teks.py, stingray_tekstur.py')
+        patch = sorted(p.name for p in files if '.patch_' in p.name)
+        if patch:
+            found.append(f'  Sudah ada file patch (mod lain?): {", ".join(patch[:6])}. Pakai nomor berikutnya yang kosong.')
     if any(n.endswith('.pck') for n in names):
         found.append('Godot (.pck) - teks biasanya .csv/.translation/.tres di dalam .pck.')
     if 'data.win' in names:
@@ -223,6 +260,11 @@ def main():
         found.append('RPG Maker VX/Ace/XP - teks di arsip RGSS (perlu dekripsi arsip).')
     if not found:
         found.append('Engine belum dikenali. Lihat file terbesar & file teks di bawah.')
+
+    ac = anti_cheat(files, root)
+    if ac:
+        found.append(f'[PERHATIAN] Anti-cheat terdeteksi: {", ".join(ac)}. Mod bisa ditolak game atau berisiko pada akun. '
+                     'Beri tahu pengguna sebelum mulai, tulis di BACA DULU, dan jangan membuat cara melewatinya.')
 
     print('== ENGINE ==')
     for f in found:

@@ -18,6 +18,10 @@ Pengamanan khusus:
 - `unreal_sig.py`: hanya mendiagnosa penandatanganan. Tidak menambal `.exe`/`.dll`, tidak mengganti public key, dan tidak mencari atau membuat kunci.
 - `marmalade_dz.py bangun`: menulis `.dz` baru (arsip asli tidak disentuh), menolak nama file yang tidak ada di arsip, lalu membaca ulang hasil dan mencocokkan semua file. Path di dalam arsip divalidasi saat ekstrak.
 - `marmalade_grup.py build`: ukuran file tetap, dan diverifikasi bahwa hanya byte piksel tekstur yang berubah.
+- `zip_pecah.py`: nama file di arsip divalidasi (menolak `..`, path absolut, symlink), CRC setiap file dicek, dan file yang sudah ada tidak ditimpa. Arsip terenkripsi ditolak.
+- `stingray_teks.py build` dan `stingray_tekstur.py pasang`: hanya menulis file patch baru ke folder keluaran (folder game ditolak), menolak terjemahan yang tag-nya tidak cocok, lalu membaca ulang hasilnya. File game, `.exe`, dan `.dll` tidak disentuh.
+- `gambar_ulang.py`: hanya membaca PNG dan menulis PNG ke folder lain. Resep adalah JSON biasa (bukan kode), dan nama berkas di dalamnya divalidasi.
+- Anti-cheat: `cek_game.py` hanya memberi tahu keberadaannya. Tidak ada alat atau petunjuk untuk melewatinya.
 - Binary game yang dikunci checksum oleh loader (misalnya `.s86` Marmalade) **tidak diubah**, dan skill tidak menambal loader untuk melewati pemeriksaan itu.
 - `unreal_pak.py` / `unreal_iostore.py ambil`: path di dalam arsip divalidasi sebelum ditulis (menolak `..`, path absolut).
 - Pak/container terenkripsi **tidak didukung**, dan skill tidak membantu mencari kunci enkripsi.

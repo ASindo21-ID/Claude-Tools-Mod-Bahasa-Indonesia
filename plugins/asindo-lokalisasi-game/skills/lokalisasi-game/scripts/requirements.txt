@@ -8,3 +8,6 @@ dnfile>=0.15
 py7zr>=0.20.2
 multivolumefile>=0.2.3
 fonttools>=4.40
+# lz4: data Stingray dan data.unity3d. texture2ddecoder: gambar Stingray.
+lz4>=4.3
+texture2ddecoder>=1.0.4

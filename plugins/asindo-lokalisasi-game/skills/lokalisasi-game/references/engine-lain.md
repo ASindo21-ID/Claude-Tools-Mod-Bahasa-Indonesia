@@ -1,6 +1,6 @@
 # Engine selain Unity
 
-Skrip di repo ini dibuat untuk Unity (Mono), Unreal Engine 5 (UE4 masih eksperimental, lihat `unreal.md`), dan Marmalade SDK (lihat `marmalade.md`). Untuk engine lain, gunakan panduan berikut. Kalau alat yang diperlukan tidak tersedia, katakan terus terang ke pengguna. Jangan memaksa dan jangan mengunduh alat dari sumber yang tidak jelas.
+Skrip di repo ini dibuat untuk Unity (Mono), Unreal Engine 5 (UE4 masih eksperimental, lihat `unreal.md`), Marmalade SDK (lihat `marmalade.md`), dan Stingray/Bitsquid (lihat `stingray.md`). Untuk engine lain, gunakan panduan berikut. Kalau alat yang diperlukan tidak tersedia, katakan terus terang ke pengguna. Jangan memaksa dan jangan mengunduh alat dari sumber yang tidak jelas.
 
 | Engine | Ciri | Letak teks | Catatan |
 |---|---|---|---|
@@ -9,6 +9,7 @@ Skrip di repo ini dibuat untuk Unity (Mono), Unreal Engine 5 (UE4 masih eksperim
 | RPG Maker VX/Ace/XP | `Game.rgss3a` / `.rgss2a` / `.rgssad` | Ruby Marshal di arsip RGSS | Butuh dekripsi arsip + Marshal. Alat ini belum tersedia di repo. |
 | Godot | `.pck` | `.csv` / `.translation` / `.tres` | Format PCK terdokumentasi. Butuh ekstraksi dan pengemasan ulang PCK. |
 | Marmalade SDK | `<Game>.dz`, `<Game>.s86`, `app.icf`, `s3e.icf` | `*.mofloloca` + `TagText.id`, `GUI/*.mogui`, tekstur di `*.group.bin` | **Didukung** (`marmalade_dz.py`, `marmalade_teks.py`, `marmalade_grup.py`). Lihat `references/marmalade.md`. Binary `.s86` dikunci checksum oleh loader: jangan diubah. |
+| Stingray / Bitsquid | `data/bundles.nxa` + `bundles.NN.nxa`, atau file bernama 16 digit heksa + `.stream`/`.gpu_resources` | bank teks per bahasa di dalam paket, tekstur tanpa nama | **Didukung** (`stingray_teks.py`, `stingray_tekstur.py`), terverifikasi di tingkat berkas pada satu game. Mod berupa file `.patch_N`. Lihat `references/stingray.md`. |
 | Unreal | `Content/Paks/*.pak`, `*.utoc`/`*.ucas` | `.locres`, tabel di paket `.uasset` | **IoStore UE5 didukung**, .pak/.locres dan UE4 eksperimental. Lihat `references/unreal.md`. Pak terenkripsi (butuh AES key) tidak didukung. Jangan mencari key. |
 | GameMaker | `data.win` | string table di data.win | Butuh alat khusus GameMaker. |
 | Unity IL2CPP | `GameAssembly.dll`, `il2cpp_data/` | tabel/TextAsset sama seperti Mono; hardcode di `global-metadata.dat` | Tabel & tekstur tetap bisa dengan skrip di sini. String hardcode tidak. |

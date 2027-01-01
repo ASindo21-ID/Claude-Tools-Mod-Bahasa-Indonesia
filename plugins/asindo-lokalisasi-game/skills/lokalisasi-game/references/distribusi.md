@@ -37,5 +37,5 @@ Lihat `templates/BACA_DULU.txt`. Bagian wajibnya:
 1. Judul + versi + "Bahasa Indonesia (ASindo)"
 2. ISI: apa saja yang diterjemahkan (teks & gambar)
 3. CARA PASANG: langkah timpa, daftar file yang ditimpa, saran backup, cara memilih bahasa
-4. CARA HAPUS: kembalikan backup / Verify integrity of game files
+4. CARA HAPUS: kembalikan backup / Verify integrity of game files (mod berupa file tambahan, misalnya `.patch_N` di Stingray, harus dihapus manual)
 5. CATATAN: yang sengaja dibiarkan, update game (pasang ulang), gameplay tidak diubah
