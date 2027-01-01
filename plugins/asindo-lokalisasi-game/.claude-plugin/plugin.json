@@ -1,8 +1,8 @@
 {
   "name": "asindo-lokalisasi-game",
   "displayName": "ASindo - Lokalisasi Game Bahasa Indonesia",
-  "version": "1.3.1",
-  "description": "Skill + alat untuk membuat mod Bahasa Indonesia untuk game PC (Unity, Unreal Engine 5, dan Marmalade SDK): bongkar file game, terjemahkan teks dengan gaya ASindo, ganti tulisan di tekstur, verifikasi, dan buat paket/patch. Proyek komunitas, bukan produk resmi Anthropic.",
+  "version": "1.3.2",
+  "description": "Skill + alat untuk membuat mod Bahasa Indonesia untuk game PC (Unity, Unreal Engine 5, Marmalade SDK, dan Stingray): bongkar file game, terjemahkan teks dengan gaya ASindo, ganti tulisan di tekstur, verifikasi, dan buat paket/patch. Proyek komunitas, bukan produk resmi Anthropic.",
   "author": {
     "name": "ASindo",
     "url": "https://github.com/ASindo21-ID"
@@ -19,6 +19,7 @@
     "unity",
     "unreal",
     "marmalade",
+    "stingray",
     "localization"
   ],
   "icon": "./.claude-plugin/icon.png"
